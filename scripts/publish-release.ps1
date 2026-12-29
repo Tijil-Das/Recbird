@@ -67,18 +67,20 @@ try {
 
     Write-Host ""
     Write-Host "[1/4] Bumping version to $tag..." -ForegroundColor Cyan
+    $utf8NoBom = [System.Text.UTF8Encoding]::new($false)
+
     $pkg.version = $cleanVersion
-    $pkg | ConvertTo-Json -Depth 10 | Set-Content $pkgPath -Encoding UTF8
+    [System.IO.File]::WriteAllText((Resolve-Path $pkgPath), ($pkg | ConvertTo-Json -Depth 10), $utf8NoBom)
 
     $tauriConfPath = "src-tauri/tauri.conf.json"
     $tauriConf = Get-Content $tauriConfPath -Raw | ConvertFrom-Json
     $tauriConf.version = $cleanVersion
-    $tauriConf | ConvertTo-Json -Depth 10 | Set-Content $tauriConfPath -Encoding UTF8
+    [System.IO.File]::WriteAllText((Resolve-Path $tauriConfPath), ($tauriConf | ConvertTo-Json -Depth 10), $utf8NoBom)
 
     $cargoPath = "src-tauri/Cargo.toml"
     $cargoRaw = Get-Content $cargoPath -Raw
     $cargoUpdated = $cargoRaw -replace '(?m)^version\s*=\s*"[^"]+"', "version = `"$cleanVersion`""
-    Set-Content $cargoPath -Value $cargoUpdated -Encoding UTF8
+    [System.IO.File]::WriteAllText((Resolve-Path $cargoPath), $cargoUpdated, $utf8NoBom)
 
     Write-Host "[2/4] Committing and tagging $tag..." -ForegroundColor Cyan
     git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml
