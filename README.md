@@ -6,7 +6,7 @@
   <p>
     <a href="https://github.com/Tijil-Das/Recbird/releases/latest/download/Recbird-setup.exe"><strong>Download Windows Installer (.exe)</strong></a>
     &nbsp;·&nbsp;
-    <a href="https://tijil-das.github.io/Recbird/"><strong>Website</strong></a>
+    <a href="https://recbird.pages.dev/"><strong>Website</strong></a>
     &nbsp;·&nbsp;
     <a href="https://github.com/Tijil-Das/Recbird/releases"><strong>Releases</strong></a>
   </p>
