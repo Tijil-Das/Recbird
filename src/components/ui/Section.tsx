@@ -17,12 +17,12 @@ export function Section({
   const [open, setOpen] = useState(defaultOpen);
 
   return (
-    <section className="rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
+    <section className="overflow-hidden rounded-[var(--radius-panel)] border border-[var(--border-subtle)] bg-[var(--bg-surface)]">
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        className="flex h-11 w-full items-center justify-between gap-3 px-4 text-left transition-colors duration-[var(--duration-fast)] hover:bg-[var(--bg-hover)]"
+        className="flex h-11 w-full items-center justify-between gap-3 bg-[var(--bg-section-header)] px-4 text-left transition-colors duration-[var(--duration-fast)] hover:bg-[var(--bg-hover)]"
       >
         <div className="flex min-w-0 items-center gap-2">
           {open ? (
@@ -41,7 +41,7 @@ export function Section({
         )}
       </button>
       {open && (
-        <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] px-4 py-2">
+        <div className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border-subtle)] px-4 py-1">
           {children}
         </div>
       )}

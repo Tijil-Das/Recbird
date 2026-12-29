@@ -103,8 +103,14 @@ export function RecordPage({
 
   const framingSummary =
     config.follow_mode === "follow_window_dimensions" ? "Follow size" : "Fixed area";
-  const qualityLabel =
-    config.quality === "low" ? "Low" : config.quality === "medium" ? "Medium" : "Best";
+  const hasCustomBitrate = config.advanced_video.bitrate_kbps !== null;
+  const qualityLabel = hasCustomBitrate
+    ? `${config.advanced_video.bitrate_kbps} kbps`
+    : config.quality === "low"
+    ? "Low"
+    : config.quality === "medium"
+    ? "Medium"
+    : "Best";
   const videoSummary = `${qualityLabel}, ${config.codec.toUpperCase()}, ${config.format.toUpperCase()}`;
   const audioParts: string[] = [];
   if (config.audio.app_loopback_enabled) audioParts.push("App");
@@ -235,11 +241,10 @@ export function RecordPage({
       </div>
 
       {/* Right: Collapsible Settings */}
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-4">
         <Section title="Framing" summary={framingSummary} defaultOpen={false}>
           <SettingRow
             label="Capture size"
-            help="Follow window size or record a fixed canvas"
             control={
               <SegmentedControl
                 aria-label="Capture size mode"
@@ -256,7 +261,6 @@ export function RecordPage({
           {config.follow_mode === "fixed_recording_dimension" && (
             <SettingRow
               label="Fixed dimensions"
-              help="Width × height in pixels"
               control={
                 <div className="flex items-center gap-1.5">
                   <Input
@@ -294,7 +298,6 @@ export function RecordPage({
           )}
           <SettingRow
             label="On window resize"
-            help="How the frame adapts when the window resizes"
             control={
               <Select
                 aria-label="On window resize"
@@ -311,7 +314,6 @@ export function RecordPage({
           />
           <SettingRow
             label="Keep window from minimizing"
-            help="Restore automatically if minimized while recording"
             control={
               <Switch
                 checked={config.anti_minimize}
@@ -326,12 +328,12 @@ export function RecordPage({
         <Section title="Video" summary={videoSummary} defaultOpen={true}>
           <SettingRow
             label="Quality"
-            help="Constant quality preset"
+            help={hasCustomBitrate ? "Overridden by custom bitrate" : undefined}
             control={
               <SegmentedControl
                 aria-label="Video quality preset"
                 value={config.quality}
-                disabled={isActive}
+                disabled={isActive || hasCustomBitrate}
                 onValueChange={(v) => onUpdateConfig({ quality: v as QualityPreset })}
                 options={[
                   { value: "low", label: "Low" },
@@ -343,7 +345,6 @@ export function RecordPage({
           />
           <SettingRow
             label="Format"
-            help="MKV is crash-safe; MP4 remuxes on stop"
             control={
               <Select
                 aria-label="Container format"
@@ -360,7 +361,6 @@ export function RecordPage({
           />
           <SettingRow
             label="Codec"
-            help="Hardware encoder when available"
             control={
               <Select
                 aria-label="Video codec"
@@ -377,7 +377,6 @@ export function RecordPage({
           />
           <SettingRow
             label="Show cursor"
-            help="Include mouse pointer in recording"
             control={
               <Switch
                 checked={config.advanced_video.capture_cursor}
@@ -398,7 +397,6 @@ export function RecordPage({
           {config.advanced_video.capture_cursor && (
             <SettingRow
               label="Click highlight"
-              help="Show subtle ring on mouse clicks"
               control={
                 <Switch
                   checked={config.advanced_video.click_highlight}
@@ -415,7 +413,7 @@ export function RecordPage({
           )}
           <SettingRow
             label="Clean text"
-            help="Temporarily disable ClearType while recording"
+            help="Disable ClearType while recording"
             control={
               <Switch
                 checked={config.advanced_video.clean_text_for_recording}
@@ -434,7 +432,6 @@ export function RecordPage({
           />
           <SettingRow
             label="Custom bitrate (kbps)"
-            help="Leave blank for preset constant quality"
             control={
               <Input
                 type="number"
@@ -457,11 +454,12 @@ export function RecordPage({
         <Section title="Audio" summary={audioSummary} defaultOpen={true}>
           <SettingRow
             label="This app"
-            help="Captures the whole target app's audio"
+            help="Target app audio only"
             control={
               <div className="flex items-center gap-2.5">
                 <LevelMeter level={snapshot.app_audio_level} aria-label="App audio level" />
                 <Slider
+                  className="w-20"
                   value={Math.round(config.audio.app_loopback_volume * 100)}
                   disabled={isActive || !config.audio.app_loopback_enabled}
                   onValueChange={(v) =>
@@ -486,11 +484,11 @@ export function RecordPage({
           />
           <SettingRow
             label="System"
-            help="All desktop audio output"
             control={
               <div className="flex items-center gap-2.5">
                 <LevelMeter level={snapshot.system_audio_level} aria-label="System audio level" />
                 <Slider
+                  className="w-20"
                   value={Math.round(config.audio.system_loopback_volume * 100)}
                   disabled={isActive || !config.audio.system_loopback_enabled}
                   onValueChange={(v) =>
@@ -515,11 +513,11 @@ export function RecordPage({
           />
           <SettingRow
             label="Microphone"
-            help="Voice input"
             control={
               <div className="flex items-center gap-2.5">
                 <LevelMeter level={snapshot.mic_audio_level} aria-label="Microphone audio level" />
                 <Slider
+                  className="w-20"
                   value={Math.round(config.audio.mic_volume * 100)}
                   disabled={isActive || !config.audio.mic_enabled}
                   onValueChange={(v) =>

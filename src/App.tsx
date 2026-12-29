@@ -194,7 +194,7 @@ export default function App() {
             <img
               src="/recbird-icon.png"
               alt="Recbird"
-              className="h-7 w-7 shrink-0 rounded-[4px]"
+              className="h-7 w-7 shrink-0 rounded-full"
             />
             <span className="text-[16px] font-semibold leading-5 tracking-tight">
               Recbird
