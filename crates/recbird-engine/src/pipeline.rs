@@ -443,10 +443,21 @@ impl RecordingPipeline {
                     if let CaptureTarget::Window { hwnd, .. } = p_target {
                         AntiMinimizeGuard::snapshot_placement(hwnd);
                         if let Some(info) = inspect_window(HWND(hwnd as *mut _)) {
-                            let l = (info.extended_bounds.left - info.window_rect.left).max(0);
-                            let t = (info.extended_bounds.top - info.window_rect.top).max(0);
-                            let r = (l + info.extended_bounds.width() as i32).min(src_w as i32);
-                            let b = (t + info.extended_bounds.height() as i32).min(src_h as i32);
+                            let ext_w = info.extended_bounds.width();
+                            let ext_h = info.extended_bounds.height();
+                            // WGC on Win11 already excludes DWM invisible borders when content_size == extended_bounds
+                            let l = if src_w > ext_w {
+                                (info.extended_bounds.left - info.window_rect.left).max(0)
+                            } else {
+                                0
+                            };
+                            let t = if src_h > ext_h {
+                                (info.extended_bounds.top - info.window_rect.top).max(0)
+                            } else {
+                                0
+                            };
+                            let r = (l + ext_w as i32).min(src_w as i32);
+                            let b = (t + ext_h as i32).min(src_h as i32);
                             if r - l >= 2 && b - t >= 2 {
                                 crop_rect = RECT {
                                     left: l,
@@ -489,6 +500,14 @@ impl RecordingPipeline {
                     };
 
                     if let Some(ref mut vp) = vproc {
+                        if p_encoded.load(Ordering::Relaxed) == 0 {
+                            tracing::info!(
+                                "Frame 1 rects: content={}x{}, out={}x{}, src=({},{})->({},{}), dst=({},{})->({},{})",
+                                src_w, src_h, out_w, out_h,
+                                src_rect.left, src_rect.top, src_rect.right, src_rect.bottom,
+                                dst_rect.left, dst_rect.top, dst_rect.right, dst_rect.bottom
+                            );
+                        }
                         match vp.process_frame(&d3d, &src_frame.texture, src_rect, dst_rect) {
                             Ok(nv12_tex) => {
                                 frame_idx += 1;
