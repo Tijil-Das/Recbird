@@ -32,9 +32,9 @@ pub fn compute_preset_summary(
     let h = (src_h.max(360) & !1).max(2);
 
     let (max_h, default_fps, default_kbps, warning) = match preset {
-        QualityPreset::Low => (720u32, 30u32, 2_500u32, None),
-        QualityPreset::Medium => (1080u32, 30u32, 6_000u32, None),
-        QualityPreset::Best => (u32::MAX, 60u32, 14_000u32, None),
+        QualityPreset::Low => (720u32, 30u32, 3_500u32, None),
+        QualityPreset::Medium => (1080u32, 30u32, 8_000u32, None),
+        QualityPreset::Best => (u32::MAX, 60u32, 24_000u32, None),
     };
 
     let (target_w, target_h) = if h > max_h {

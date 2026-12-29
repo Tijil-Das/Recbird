@@ -103,11 +103,11 @@ impl RecordingPipeline {
     pub fn start(cfg: PipelineConfig) -> Result<Self> {
         let fps = cfg.fps.clamp(1, 240);
         // H.264 hardware encoders (especially Intel QSV) require 16-pixel macroblock-aligned NV12 surfaces.
-        // Pad UP (never shrink/resample) so 1366x768 -> 1376x768 preserves 1:1 physical pixels.
-        let disp_w = cfg.width.max(16);
-        let disp_h = cfg.height.max(16);
-        let out_w = (disp_w + 15) & !15;
-        let out_h = (disp_h + 15) & !15;
+        // Align to 16px without black bars (1:1 physical pixels, no resampling).
+        let disp_w = (cfg.width & !15).max(16);
+        let disp_h = (cfg.height & !15).max(16);
+        let out_w = disp_w;
+        let out_h = disp_h;
 
         tracing::info!("Step 1: Target {:?}, output={}", cfg.target, cfg.output_path.display());
 
