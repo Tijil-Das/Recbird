@@ -637,7 +637,7 @@ export default function App() {
                         <option value="low">Low (≤720p30)</option>
                         <option value="medium">Medium (≤1080p30)</option>
                         <option value="best">Best (Native 60fps)</option>
-                        <option value="lossless">Lossless master (Large files)</option>
+                        <option value="lossless">Pixel-exact RGB (FFV1 lossless, very large)</option>
                       </select>
                     </label>
                     <label className="flex items-center justify-between">
@@ -733,6 +733,23 @@ export default function App() {
                         type="checkbox"
                         disabled={true}
                         checked={false}
+                        className="accent-rose-600"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between" title="Switches Windows font smoothing to grayscale while recording and restores it on stop/exit. Affects the whole system; some browsers need a restart.">
+                      <span>Clean text for recording (Grayscale ClearType)</span>
+                      <input
+                        type="checkbox"
+                        disabled={isActive}
+                        checked={config.advanced_video.clean_text_for_recording}
+                        onChange={(e) =>
+                          updateConfig({
+                            advanced_video: {
+                              ...config.advanced_video,
+                              clean_text_for_recording: e.target.checked,
+                            },
+                          })
+                        }
                         className="accent-rose-600"
                       />
                     </label>

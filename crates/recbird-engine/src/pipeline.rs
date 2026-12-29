@@ -103,7 +103,6 @@ pub struct RecordingPipeline {
 impl RecordingPipeline {
     pub fn start(cfg: PipelineConfig) -> Result<Self> {
         let fps = cfg.fps.clamp(1, 240);
-        let d3d = Arc::new(D3D11Context::new().context("D3D11Context::new")?);
 
         // Try FFmpeg hardware constant-quality encoder first (exact physical pixels, ICQ/CQ, BT.709).
         // Fall back to Media Foundation H.264 if FFmpeg is not available.
@@ -140,7 +139,7 @@ impl RecordingPipeline {
             let last_error = Arc::new(Mutex::new(None));
             let clock = Arc::new(Mutex::new(MonotonicClock::start_now()));
 
-            let (bgra_tx, bgra_rx) = bounded::<Vec<u8>>(4);
+            let (bgra_tx, bgra_rx) = bounded::<Arc<Vec<u8>>>(4);
             let enc_count = Arc::clone(&encoded_frames);
             let enc_err = Arc::clone(&last_error);
             let enc_bytes = Arc::clone(&bytes_written);
@@ -174,6 +173,7 @@ impl RecordingPipeline {
             let p_stop = Arc::clone(&stop_flag);
             let p_paused = Arc::clone(&paused_flag);
             let p_dropped = Arc::clone(&dropped_frames);
+            let p_clock = Arc::clone(&clock);
             let p_err = Arc::clone(&last_error);
             let p_target = cfg.target.clone();
             let p_cursor = cfg.capture_cursor;
@@ -187,6 +187,17 @@ impl RecordingPipeline {
                             ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED,
                         );
                     }
+                    let d3d = match D3D11Context::new() {
+                        Ok(d) => Arc::new(d),
+                        Err(e) => {
+                            *p_err.lock() = Some(format!("D3D11Context::new failed: {e:?}"));
+                            unsafe {
+                                let _ = SetThreadExecutionState(ES_CONTINUOUS);
+                                RoUninitialize();
+                            }
+                            return;
+                        }
+                    };
                     let capture_res = match p_target {
                         CaptureTarget::Window { hwnd, include_secondary } => WgcCapture::start_window(
                             Arc::clone(&d3d),
@@ -224,9 +235,10 @@ impl RecordingPipeline {
                         )
                         .ok()
                     };
-                    let mut last_good_frame: Option<crate::capture::CapturedFrame> = None;
+                    let mut last_bgra_arc: Option<Arc<Vec<u8>>> = None;
                     let mut staging = None;
                     let mut first_logged = false;
+                    let mut sent_frames: u64 = 0;
 
                     while !p_stop.load(Ordering::Relaxed) {
                         if let Some(t) = timer {
@@ -253,32 +265,37 @@ impl RecordingPipeline {
                                 );
                                 first_logged = true;
                             }
-                            last_good_frame = Some(f);
-                        }
-                        let Some(ref src_frame) = last_good_frame else { continue };
-                        if let Ok(bgra) = crate::gpu::read_bgra_frame_bytes(
-                            &d3d,
-                            &src_frame.texture,
-                            enc_w,
-                            enc_h,
-                            &mut staging,
-                        ) {
-                            if bgra_tx.try_send(bgra).is_err() {
-                                p_dropped.fetch_add(1, Ordering::Relaxed);
+                            if let Ok(bgra) = crate::gpu::read_bgra_frame_bytes(
+                                &d3d,
+                                &f.texture,
+                                enc_w,
+                                enc_h,
+                                &mut staging,
+                            ) {
+                                last_bgra_arc = Some(Arc::new(bgra));
                             }
                         }
+                        let Some(ref frame_arc) = last_bgra_arc else { continue };
+                        let elapsed_ns = p_clock.lock().elapsed_active_ns().max(0) as u64;
+                        let target_frames = ((elapsed_ns as u128 * fps as u128) / 1_000_000_000u128) as u64;
+                        while sent_frames <= target_frames && !p_stop.load(Ordering::Relaxed) {
+                            if bgra_tx.try_send(Arc::clone(frame_arc)).is_err() {
+                                p_dropped.fetch_add(1, Ordering::Relaxed);
+                                break;
+                            }
+                            sent_frames += 1;
+                        }
                     }
-                    drop(last_good_frame);
                     drop(staging);
                     capture.stop();
                     drop(capture);
+                    drop(d3d);
                     drop(bgra_tx);
                     if let Some(t) = timer {
                         unsafe { let _ = CloseHandle(t); }
                     }
                     unsafe {
                         let _ = SetThreadExecutionState(ES_CONTINUOUS);
-                        RoUninitialize();
                     }
                 })?;
 
@@ -303,6 +320,7 @@ impl RecordingPipeline {
 
         // H.264 hardware encoders (especially Intel QSV) require 16-pixel macroblock-aligned NV12 surfaces.
         // Pad UP (never shrink/resample) so 1366x768 -> 1376x768 preserves 1:1 physical pixels.
+        let d3d = Arc::new(D3D11Context::new().context("D3D11Context::new")?);
         let disp_w = cfg.width.max(16);
         let disp_h = cfg.height.max(16);
         let out_w = (disp_w + 15) & !15;
@@ -780,9 +798,9 @@ impl RecordingPipeline {
         if let Some(am) = self.audio_mgr.take() {
             am.stop();
         }
-        join_with_timeout(self.pacer_thread.take(), "pacer", Duration::from_secs(2));
-        join_with_timeout(self.encode_thread.take(), "encode", Duration::from_secs(3));
-        join_with_timeout(self.mux_thread.take(), "mux", Duration::from_secs(3));
+        join_with_timeout(self.pacer_thread.take(), "pacer", Duration::from_secs(5));
+        join_with_timeout(self.encode_thread.take(), "encode", Duration::from_secs(5));
+        join_with_timeout(self.mux_thread.take(), "mux", Duration::from_secs(5));
         if let Some(guard) = self.anti_minimize_guard.take() {
             guard.stop();
         }

@@ -1,6 +1,10 @@
 use parking_lot::Mutex;
 use recbird_engine::{
     audio::{list_audio_input_devices, AudioDeviceInfo},
+    cleartype::{
+        apply_grayscale_font_smoothing, default_cleartype_backup_path,
+        restore_font_smoothing_if_backed_up,
+    },
     diagnostics::{self, get_disk_free_bytes},
     encoder::EncoderCapabilities,
     exporter::{export_recording, ExportPreset, ExportResult},
@@ -178,6 +182,10 @@ impl AppState {
                     sharp_text_444: cfg.advanced_video.sharp_text_444,
                 };
 
+                if cfg.advanced_video.clean_text_for_recording {
+                    let _ = apply_grayscale_font_smoothing(&default_cleartype_backup_path());
+                }
+
                 match RecordingPipeline::start(pipe_cfg) {
                     Ok(p) => {
                         let enc_name = p.stats().active_encoder;
@@ -243,6 +251,7 @@ impl AppState {
                         if let Some(ref out_path) = out_path_opt {
                             let _ = write_markers_sidecar(std::path::Path::new(out_path), &markers);
                         }
+                        restore_font_smoothing_if_backed_up(&default_cleartype_backup_path());
                         {
                             let mut sm = st_arc.state_machine.lock();
                             sm.on_pipeline_stopping_done();
@@ -715,6 +724,8 @@ pub fn run() {
             None,
         ))
         .setup(|app| {
+            // Crash-safe restore of ClearType if previous session crashed mid-recording
+            restore_font_smoothing_if_backed_up(&default_cleartype_backup_path());
             let app_data = app.path().app_data_dir()?;
             let config_path = app_data.join("config.json");
             let log_dir = app_data.join("logs");

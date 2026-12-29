@@ -165,6 +165,7 @@ pub struct AdvancedVideoConfig {
     pub capture_cursor: bool,
     pub click_highlight: bool,
     pub sharp_text_444: bool,
+    pub clean_text_for_recording: bool,
     pub preferred_encoder: Option<String>,
 }
 
@@ -177,6 +178,7 @@ impl Default for AdvancedVideoConfig {
             capture_cursor: true,
             click_highlight: false,
             sharp_text_444: false,
+            clean_text_for_recording: false,
             preferred_encoder: None,
         }
     }

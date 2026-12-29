@@ -81,23 +81,35 @@ pub struct PerRecordingReport {
 }
 
 pub fn query_primary_gpu_info() -> (String, String) {
-    use windows::Win32::Graphics::Gdi::{EnumDisplayDevicesW, DISPLAY_DEVICEW};
-    let mut dd = DISPLAY_DEVICEW {
-        cb: std::mem::size_of::<DISPLAY_DEVICEW>() as u32,
-        ..Default::default()
-    };
-    unsafe {
-        if EnumDisplayDevicesW(None, 0, &mut dd, 0).as_bool() {
-            let end = dd
-                .DeviceString
-                .iter()
-                .position(|&c| c == 0)
-                .unwrap_or(dd.DeviceString.len());
-            let name = String::from_utf16_lossy(&dd.DeviceString[..end]);
-            return (name, "Primary Display Adapter".to_string());
+    use windows::core::w;
+    use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ};
+
+    fn read_reg_sz(subkey: windows::core::PCWSTR, value: windows::core::PCWSTR) -> Option<String> {
+        let mut buf = [0u16; 256];
+        let mut size = (buf.len() * 2) as u32;
+        let status = unsafe {
+            RegGetValueW(
+                HKEY_LOCAL_MACHINE,
+                subkey,
+                value,
+                RRF_RT_REG_SZ,
+                None,
+                Some(buf.as_mut_ptr() as *mut _),
+                Some(&mut size),
+            )
+        };
+        if status.is_ok() && size >= 2 {
+            let chars = (size as usize / 2).saturating_sub(1);
+            Some(String::from_utf16_lossy(&buf[..chars]))
+        } else {
+            None
         }
     }
-    ("Unknown GPU".to_string(), "Unknown".to_string())
+
+    let subkey = w!(r"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}\0000");
+    let name = read_reg_sz(subkey, w!("DriverDesc")).unwrap_or_else(|| "Unknown GPU".into());
+    let drv = read_reg_sz(subkey, w!("DriverVersion")).unwrap_or_else(|| "Unknown".into());
+    (name, drv)
 }
 
 pub fn run_ffprobe_summary(video_path: &Path) -> String {

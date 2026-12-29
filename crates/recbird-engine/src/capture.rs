@@ -1,6 +1,7 @@
 use crate::gpu::D3D11Context;
 use anyhow::{Context, Result};
 use parking_lot::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use windows::core::{Interface, IInspectable};
 use windows::Foundation::TypedEventHandler;
@@ -18,7 +19,6 @@ use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemIntero
 
 #[derive(Clone)]
 pub struct CapturedFrame {
-    pub _frame: Direct3D11CaptureFrame,
     pub texture: ID3D11Texture2D,
     pub content_size: SizeInt32,
 }
@@ -29,6 +29,8 @@ pub struct WgcCapture {
     frame_pool: Direct3D11CaptureFramePool,
     session: GraphicsCaptureSession,
     latest: Arc<Mutex<Option<CapturedFrame>>>,
+    closed: Arc<AtomicBool>,
+    token: i64,
     last_pool_size: SizeInt32,
     d3d: Arc<D3D11Context>,
 }
@@ -98,19 +100,35 @@ impl WgcCapture {
 
         let latest = Arc::new(Mutex::new(None));
         let latest_cb = Arc::clone(&latest);
+        let closed = Arc::new(AtomicBool::new(false));
+        let closed_cb = Arc::clone(&closed);
+        let d3d_cb = Arc::clone(&d3d);
 
-        frame_pool
+        let token = frame_pool
             .FrameArrived(&TypedEventHandler::<Direct3D11CaptureFramePool, IInspectable>::new(
                 move |pool, _| {
+                    if closed_cb.load(Ordering::Acquire) {
+                        return Ok(());
+                    }
                     if let Some(pool) = pool.as_ref() {
                         if let Ok(frame) = pool.TryGetNextFrame() {
                             if let Ok(tex) = extract_texture(&frame) {
                                 if let Ok(sz) = frame.ContentSize() {
-                                    *latest_cb.lock() = Some(CapturedFrame {
-                                        _frame: frame,
-                                        texture: tex,
-                                        content_size: sz,
-                                    });
+                                    // Copy into an owned GPU texture before `frame` drops and returns its buffer to WGC's pool
+                                    let mut desc = windows::Win32::Graphics::Direct3D11::D3D11_TEXTURE2D_DESC::default();
+                                    unsafe { tex.GetDesc(&mut desc); }
+                                    if let Ok(owned) = d3d_cb.create_texture_2d(
+                                        desc.Width.max(2),
+                                        desc.Height.max(2),
+                                        desc.Format,
+                                        windows::Win32::Graphics::Direct3D11::D3D11_BIND_SHADER_RESOURCE.0 as u32,
+                                    ) {
+                                        unsafe { d3d_cb.context.CopyResource(&owned, &tex); }
+                                        *latest_cb.lock() = Some(CapturedFrame {
+                                            texture: owned,
+                                            content_size: sz,
+                                        });
+                                    }
                                 }
                             }
                         }
@@ -126,39 +144,28 @@ impl WgcCapture {
             frame_pool,
             session,
             latest,
+            closed,
+            token,
             last_pool_size: pool_size,
             d3d,
         })
     }
 
-    /// Returns the latest captured frame and recreates the frame pool if content size changed.
+    /// Takes the latest captured frame and recreates the frame pool if content size changed.
     pub fn take_or_peek_latest(&mut self) -> Option<CapturedFrame> {
-        let frame = self.latest.lock().clone();
-        if let Some(ref f) = frame {
-            let w = f.content_size.Width.max(2);
-            let h = f.content_size.Height.max(2);
-            if w != self.last_pool_size.Width || h != self.last_pool_size.Height {
-                let new_size = SizeInt32 { Width: w, Height: h };
-                if self
-                    .frame_pool
-                    .Recreate(
-                        &self.d3d.winrt_device,
-                        DirectXPixelFormat::B8G8R8A8UIntNormalized,
-                        2,
-                        new_size,
-                    )
-                    .is_ok()
-                {
-                    self.last_pool_size = new_size;
-                }
-            }
-        }
-        frame
+        self.latest.lock().take()
     }
 
     pub fn stop(&self) {
+        if self.closed.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let _ = self.frame_pool.RemoveFrameArrived(self.token);
+        *self.latest.lock() = None;
         let _ = self.session.Close();
         let _ = self.frame_pool.Close();
+        // Allow in-flight WinRT GraphicsCapture.dll threadpool callbacks to unwind before DLL unload
+        std::thread::sleep(std::time::Duration::from_millis(80));
     }
 }
 

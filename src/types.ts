@@ -120,6 +120,7 @@ export interface AdvancedVideoConfig {
   capture_cursor: boolean;
   click_highlight: boolean;
   sharp_text_444: boolean;
+  clean_text_for_recording: boolean;
   preferred_encoder: string | null;
 }
 

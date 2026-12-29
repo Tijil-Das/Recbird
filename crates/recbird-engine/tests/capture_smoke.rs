@@ -136,7 +136,10 @@ fn detects_and_repairs_unfinalized_mkv() {
 #[test]
 fn records_1366x768_60fps_to_valid_mkv() {
     let windows = enumerate_windows(false, std::process::id());
-    let Some(target) = windows.into_iter().next() else {
+    let Some(target) = windows
+        .into_iter()
+        .find(|w| w.extended_bounds.width() >= 300 && w.extended_bounds.height() >= 200)
+    else {
         return;
     };
 
@@ -178,6 +181,76 @@ fn records_1366x768_60fps_to_valid_mkv() {
     assert!(err.is_none(), "Pipeline had encode error: {err:?}");
     assert!(stats.encoded_frames >= 10);
     assert!(validate_mkv_file(&out_path).unwrap());
+    let _ = std::fs::remove_file(&out_path);
+}
+
+#[test]
+fn pixel_exact_ffv1_bgr0_frame_hash_matches_100_percent() {
+    use recbird_engine::config::{QualityPreset, VideoCodec};
+    use recbird_engine::encoder::ffmpeg_hw::{find_ffmpeg_exe, FfmpegPipeEncoder};
+
+    let Some(ffmpeg) = find_ffmpeg_exe() else {
+        println!("ffmpeg.exe not found; skipping pixel-exact FFV1 test");
+        return;
+    };
+
+    let out_path = std::env::temp_dir().join("recbird_ffv1_exact.mkv");
+    let _ = std::fs::remove_file(&out_path);
+
+    let w = 1366usize;
+    let h = 768usize;
+    let mut bgra = vec![0u8; w * h * 4];
+    for y in 0..h {
+        for x in 0..w {
+            let idx = (y * w + x) * 4;
+            bgra[idx] = ((x * 7 + y * 3) & 0xFF) as u8;     // B
+            bgra[idx + 1] = ((x * 3 + y * 11) & 0xFF) as u8; // G
+            bgra[idx + 2] = ((x * 13 + y * 5) & 0xFF) as u8; // R
+            bgra[idx + 3] = 255;
+        }
+    }
+
+    let mut enc = FfmpegPipeEncoder::start(
+        &out_path,
+        w as u32,
+        h as u32,
+        30,
+        VideoCodec::H264,
+        QualityPreset::Lossless,
+        false,
+    )
+    .expect("FFV1 start");
+    enc.write_bgra_frame(&bgra).expect("write frame");
+    enc.finish().expect("finish");
+
+    // Decode back to raw bgr0/bgra and verify every single R, G, B byte matches 100%
+    let dec = std::process::Command::new(&ffmpeg)
+        .args([
+            "-hide_banner",
+            "-v",
+            "error",
+            "-i",
+            out_path.to_str().unwrap(),
+            "-f",
+            "rawvideo",
+            "-pix_fmt",
+            "bgra",
+            "pipe:1",
+        ])
+        .output()
+        .expect("decode ffv1");
+    assert!(dec.status.success());
+    assert_eq!(dec.stdout.len(), bgra.len());
+
+    let mut mismatches = 0usize;
+    for (a, b) in bgra.chunks_exact(4).zip(dec.stdout.chunks_exact(4)) {
+        if a[0] != b[0] || a[1] != b[1] || a[2] != b[2] {
+            mismatches += 1;
+        }
+    }
+    println!("Pixel-exact FFV1 bgr0 mismatches out of {} pixels: {}", w * h, mismatches);
+    assert_eq!(mismatches, 0, "Expected 0 RGB pixel mismatches in FFV1 lossless mode");
+
     let _ = std::fs::remove_file(&out_path);
 }
 

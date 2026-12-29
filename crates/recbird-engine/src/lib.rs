@@ -1,6 +1,7 @@
 pub mod anti_minimize;
 pub mod audio;
 pub mod capture;
+pub mod cleartype;
 pub mod clock;
 pub mod config;
 pub mod diagnostics;
