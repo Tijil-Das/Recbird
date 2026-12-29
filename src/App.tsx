@@ -4,7 +4,6 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { emit, listen } from "@tauri-apps/api/event";
 import {
   Video,
-  FolderOpen,
   Keyboard,
   Settings,
   Circle,
@@ -12,10 +11,6 @@ import {
   Play,
   Square,
   Bookmark,
-  Trash2,
-  ExternalLink,
-  Wrench,
-  Edit3,
 } from "lucide-react";
 import WindowPicker from "./components/WindowPicker";
 import type {
@@ -48,16 +43,7 @@ interface PresetSummary {
   warning: string | null;
 }
 
-interface RecordingItem {
-  path: string;
-  file_name: string;
-  size_bytes: number;
-  modified_epoch_ms: number;
-  extension: string;
-  needs_repair: boolean;
-}
-
-type NavTab = "record" | "library" | "shortcuts" | "settings";
+type NavTab = "record" | "shortcuts" | "settings";
 
 const DEFAULT_SNAPSHOT: EngineSnapshot = {
   state: "idle",
@@ -98,12 +84,7 @@ export default function App() {
   const [shortcutErrors, setShortcutErrors] = useState<string[]>([]);
   const [caps, setCaps] = useState<EncoderCapabilities | null>(null);
   const [presetSummary, setPresetSummary] = useState<PresetSummary | null>(null);
-  const [recordings, setRecordings] = useState<RecordingItem[]>([]);
   const [buildId, setBuildId] = useState<string>("dev");
-
-  const refreshLibrary = () => {
-    invoke<RecordingItem[]>("list_recordings").then(setRecordings).catch(() => {});
-  };
 
   useEffect(() => {
     invoke<string>("get_build_info").then(setBuildId).catch(() => {});
@@ -111,7 +92,6 @@ export default function App() {
     invoke<EngineSnapshot>("get_snapshot").then(setSnapshot).catch(console.error);
     invoke<string[]>("get_shortcut_errors").then(setShortcutErrors).catch(() => {});
     invoke<EncoderCapabilities>("get_encoder_capabilities").then(setCaps).catch(() => {});
-    refreshLibrary();
     invoke<{ id: string; name: string; is_default: boolean }[]>("list_audio_devices")
       .then(setAudioDevices)
       .catch(() => {});
@@ -171,8 +151,8 @@ export default function App() {
       <aside className="flex w-56 shrink-0 flex-col justify-between border-r border-zinc-200 bg-zinc-100/70 p-4 dark:border-zinc-800 dark:bg-zinc-900/60">
         <div className="space-y-6">
           <div className="flex items-center gap-2.5 px-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-600 text-white shadow-sm">
-              <Circle className="h-4 w-4 fill-current" />
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-zinc-800 to-zinc-950 shadow-sm ring-1 ring-rose-500/50">
+              <div className="h-3.5 w-3.5 rounded-full bg-rose-600 ring-2 ring-rose-400/50" />
             </div>
             <div>
               <h1 className="text-sm font-semibold tracking-tight">Recbird</h1>
@@ -183,7 +163,6 @@ export default function App() {
           <nav className="space-y-1">
             {[
               { id: "record", label: "Record", icon: Video },
-              { id: "library", label: "Library", icon: FolderOpen },
               { id: "shortcuts", label: "Shortcuts", icon: Keyboard },
               { id: "settings", label: "Settings", icon: Settings },
             ].map((item) => {
@@ -663,8 +642,27 @@ export default function App() {
                       >
                         <option value="low">Low (≤720p30)</option>
                         <option value="medium">Medium (≤1080p30)</option>
-                        <option value="best">Best (Native 60fps)</option>
+                        <option value="best">High (Native 60fps)</option>
                       </select>
+                    </label>
+                    <label className="flex items-center justify-between gap-2">
+                      <span>Custom bitrate (kbps, optional)</span>
+                      <input
+                        type="number"
+                        disabled={isActive}
+                        placeholder="Preset default"
+                        value={config.advanced_video.bitrate_kbps ?? ""}
+                        onChange={(e) => {
+                          const v = e.target.value.trim();
+                          updateConfig({
+                            advanced_video: {
+                              ...config.advanced_video,
+                              bitrate_kbps: v ? Math.max(500, Number(v) || 500) : null,
+                            },
+                          });
+                        }}
+                        className="w-32 rounded border border-zinc-200 bg-zinc-50 px-2 py-1 text-right dark:border-zinc-700 dark:bg-zinc-950"
+                      />
                     </label>
                     <label className="flex items-center justify-between">
                       <span>Format & Codec</span>
@@ -780,147 +778,78 @@ export default function App() {
                       />
                     </label>
                     <label className="flex items-center justify-between">
-                      <span>On pause/resume</span>
-                      <select
+                      <span>Sequential naming</span>
+                      <input
+                        type="checkbox"
                         disabled={isActive}
-                        value={config.pause_behavior}
+                        checked={config.sequential_naming?.enabled ?? false}
                         onChange={(e) =>
                           updateConfig({
-                            pause_behavior: e.target.value as "stitch" | "separate_files",
+                            sequential_naming: {
+                              ...(config.sequential_naming ?? {
+                                enabled: false,
+                                prefix: "",
+                                equation: "x=x+1",
+                                suffix: "",
+                              }),
+                              enabled: e.target.checked,
+                            },
                           })
                         }
-                        className="rounded border border-zinc-200 bg-zinc-50 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-950"
-                      >
-                        <option value="stitch">Stitch into one file</option>
-                        <option value="separate_files">Separate files (part001...)</option>
-                      </select>
+                        className="accent-rose-600"
+                      />
                     </label>
+                    {config.sequential_naming?.enabled && (
+                      <div className="grid grid-cols-3 gap-1.5 pt-1">
+                        <input
+                          type="text"
+                          disabled={isActive}
+                          placeholder="Prefix (opt)"
+                          value={config.sequential_naming.prefix}
+                          onChange={(e) =>
+                            updateConfig({
+                              sequential_naming: {
+                                ...config.sequential_naming,
+                                prefix: e.target.value,
+                              },
+                            })
+                          }
+                          className="rounded border border-zinc-200 bg-zinc-50 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-950"
+                        />
+                        <input
+                          type="text"
+                          disabled={isActive}
+                          placeholder="x=x+1"
+                          value={config.sequential_naming.equation}
+                          onChange={(e) =>
+                            updateConfig({
+                              sequential_naming: {
+                                ...config.sequential_naming,
+                                equation: e.target.value,
+                              },
+                            })
+                          }
+                          className="rounded border border-zinc-200 bg-zinc-50 px-2 py-1 font-mono dark:border-zinc-700 dark:bg-zinc-950"
+                        />
+                        <input
+                          type="text"
+                          disabled={isActive}
+                          placeholder="Suffix (opt)"
+                          value={config.sequential_naming.suffix}
+                          onChange={(e) =>
+                            updateConfig({
+                              sequential_naming: {
+                                ...config.sequential_naming,
+                                suffix: e.target.value,
+                              },
+                            })
+                          }
+                          className="rounded border border-zinc-200 bg-zinc-50 px-2 py-1 dark:border-zinc-700 dark:bg-zinc-950"
+                        />
+                      </div>
+                    )}
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {tab === "library" && (
-          <div className="mx-auto max-w-4xl space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-xl font-semibold">Library</h2>
-                <p className="text-sm text-zinc-500">
-                  Manage recordings, repair unfinished files, or move to Recycle Bin.
-                </p>
-              </div>
-              <button
-                onClick={refreshLibrary}
-                className="rounded-lg border border-zinc-200 px-3 py-1.5 text-xs font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-              >
-                Refresh
-              </button>
-            </div>
-
-            {recordings.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-zinc-300 p-8 text-center text-sm text-zinc-500 dark:border-zinc-700">
-                No recordings found in {config?.output_dir}.
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {recordings.map((item) => (
-                  <div
-                    key={item.path}
-                    className="flex items-center justify-between rounded-xl border border-zinc-200 bg-white p-3.5 text-sm dark:border-zinc-800 dark:bg-zinc-900"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium">{item.file_name}</div>
-                      <div className="text-xs text-zinc-500">
-                        {(item.size_bytes / (1024 * 1024)).toFixed(2)} MB • {item.extension.toUpperCase()}
-                        {item.needs_repair && (
-                          <span className="ml-2 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] text-amber-600">
-                            Unfinalized
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <button
-                        onClick={async () => {
-                          try {
-                            const res = await invoke<{ output_path: string; size_bytes: number }>(
-                              "export_recording_cmd",
-                              { masterPath: item.path, preset: "small_share_mixed" }
-                            );
-                            window.alert(
-                              `Exported SVT-AV1 (4:2:0) to:\n${res.output_path}\nSize: ${(
-                                res.size_bytes /
-                                (1024 * 1024)
-                              ).toFixed(2)} MB`
-                            );
-                            refreshLibrary();
-                          } catch (err) {
-                            window.alert(`Export failed:\n${String(err)}`);
-                          }
-                        }}
-                        className="rounded border border-zinc-200 px-2 py-1 text-[11px] font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                        title="Export compact SVT-AV1 (4:2:0)"
-                      >
-                        Small Share
-                      </button>
-                      {item.needs_repair && (
-                        <button
-                          onClick={async () => {
-                            await invoke("repair_recording", { path: item.path });
-                            refreshLibrary();
-                          }}
-                          className="inline-flex items-center gap-1 rounded bg-amber-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-amber-500"
-                        >
-                          <Wrench className="h-3 w-3" /> Repair
-                        </button>
-                      )}
-                      <button
-                        onClick={() => invoke("open_recording", { path: item.path })}
-                        className="rounded p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                        title="Open"
-                      >
-                        <Play className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={() => invoke("reveal_recording", { path: item.path })}
-                        className="rounded p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                        title="Reveal in Explorer"
-                      >
-                        <ExternalLink className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={async () => {
-                          const stem = window.prompt(
-                            "New filename (without extension):",
-                            item.file_name.replace(/\.[^.]+$/, "")
-                          );
-                          if (stem) {
-                            await invoke("rename_recording", { oldPath: item.path, newStem: stem });
-                            refreshLibrary();
-                          }
-                        }}
-                        className="rounded p-1.5 text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-                        title="Rename"
-                      >
-                        <Edit3 className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={async () => {
-                          if (window.confirm(`Move ${item.file_name} to Recycle Bin?`)) {
-                            await invoke("delete_recording_to_trash", { path: item.path });
-                            refreshLibrary();
-                          }
-                        }}
-                        className="rounded p-1.5 text-rose-500 hover:bg-rose-500/10"
-                        title="Delete to Recycle Bin"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
               </div>
             )}
           </div>
@@ -1000,7 +929,6 @@ export default function App() {
                       const picked = await openDialog({ directory: true, multiple: false });
                       if (typeof picked === "string") {
                         await updateConfig({ output_dir: picked });
-                        refreshLibrary();
                       }
                     }}
                     className="rounded border border-zinc-200 px-2.5 py-1 text-xs hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"

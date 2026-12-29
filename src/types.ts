@@ -124,6 +124,13 @@ export interface AdvancedVideoConfig {
   preferred_encoder: string | null;
 }
 
+export interface SequentialNamingConfig {
+  enabled: boolean;
+  prefix: string;
+  equation: string;
+  suffix: string;
+}
+
 export interface AppConfig {
   schema_version: number;
   follow_window: boolean;
@@ -137,6 +144,7 @@ export interface AppConfig {
   pause_behavior: PauseBehavior;
   output_dir: string;
   filename_template: string;
+  sequential_naming: SequentialNamingConfig;
   format: ContainerFormat;
   codec: VideoCodec;
   quality: QualityPreset;

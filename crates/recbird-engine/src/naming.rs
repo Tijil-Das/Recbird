@@ -101,6 +101,106 @@ pub fn resolve_unique_output_path(
     output_dir.join(format!("{stem}_{}.{}", ctx.timestamp.timestamp_millis(), ext))
 }
 
+/// Parses a sequential equation like `x=x+1`, `x=x+5`, or `x=10+x+2` -> `(start, step)`.
+/// Defaults to `(1, 1)` if unparseable.
+pub fn parse_sequential_equation(eq: &str) -> (i64, i64) {
+    let clean: String = eq.chars().filter(|c| !c.is_whitespace()).collect();
+    let rhs = clean.split('=').nth(1).unwrap_or(&clean);
+    if let Some(rest) = rhs.strip_prefix("x+").or_else(|| rhs.strip_prefix("X+")) {
+        if let Ok(step) = rest.parse::<i64>() {
+            return (1, step.max(1));
+        }
+    } else if let Some(rest) = rhs.strip_suffix("+x").or_else(|| rhs.strip_suffix("+X")) {
+        if let Ok(step) = rest.parse::<i64>() {
+            return (1, step.max(1));
+        }
+    }
+    (1, 1)
+}
+
+/// Builds a sequential output path in `output_dir` using optional `prefix`, `equation` (`x=x+1`, `x=x+5`),
+/// and optional `suffix`: `<prefix> <num> <suffix>.<ext>` (skipping empty prefix/suffix cleanly).
+pub fn resolve_sequential_output_path(
+    output_dir: &Path,
+    prefix: &str,
+    equation: &str,
+    suffix: &str,
+    extension: &str,
+) -> PathBuf {
+    let (start, step) = parse_sequential_equation(equation);
+    let ext = extension.trim_start_matches('.');
+    let p_trim = prefix.trim();
+    let s_trim = suffix.trim();
+    let p_clean = if p_trim.is_empty() {
+        String::new()
+    } else {
+        sanitize_filename_component(p_trim)
+    };
+    let s_clean = if s_trim.is_empty() {
+        String::new()
+    } else {
+        sanitize_filename_component(s_trim)
+    };
+
+    let format_stem = |n: i64| -> String {
+        let mut parts = Vec::new();
+        if !p_clean.is_empty() {
+            parts.push(p_clean.clone());
+        }
+        parts.push(n.to_string());
+        if !s_clean.is_empty() {
+            parts.push(s_clean.clone());
+        }
+        parts.join(" ")
+    };
+
+    // Find highest existing number matching `<prefix> <num> <suffix>.<ext>` in output_dir
+    let mut max_existing: Option<i64> = None;
+    if let Ok(entries) = std::fs::read_dir(output_dir) {
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if !path.is_file() {
+                continue;
+            }
+            if path.extension().and_then(|s| s.to_str()).map(|e| e.eq_ignore_ascii_case(ext)) != Some(true) {
+                continue;
+            }
+            let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                continue;
+            };
+            let mut rem = stem;
+            if !p_clean.is_empty() {
+                let Some(after_p) = rem.strip_prefix(&format!("{p_clean} ")) else {
+                    continue;
+                };
+                rem = after_p;
+            }
+            if !s_clean.is_empty() {
+                let Some(before_s) = rem.strip_suffix(&format!(" {s_clean}")) else {
+                    continue;
+                };
+                rem = before_s;
+            }
+            if let Ok(num) = rem.trim().parse::<i64>() {
+                max_existing = Some(max_existing.map_or(num, |m| m.max(num)));
+            }
+        }
+    }
+
+    let mut next_num = match max_existing {
+        Some(m) => m + step,
+        None => start,
+    };
+
+    loop {
+        let candidate = output_dir.join(format!("{}.{ext}", format_stem(next_num)));
+        if !candidate.exists() {
+            return candidate;
+        }
+        next_num += step;
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -144,5 +244,24 @@ mod tests {
 
         let _ = std::fs::remove_file(&existing);
         let _ = std::fs::remove_dir(&temp);
+    }
+
+    #[test]
+    fn sequential_equation_naming_works() {
+        assert_eq!(parse_sequential_equation("x=x+1"), (1, 1));
+        assert_eq!(parse_sequential_equation("x = x + 5"), (1, 5));
+
+        let temp = std::env::temp_dir().join("recbird_seq_test");
+        let _ = std::fs::remove_dir_all(&temp);
+        std::fs::create_dir_all(&temp).unwrap();
+
+        let p1 = resolve_sequential_output_path(&temp, "Clip", "x=x+5", "Final", "mkv");
+        assert_eq!(p1.file_name().unwrap().to_str().unwrap(), "Clip 1 Final.mkv");
+        std::fs::write(&p1, b"x").unwrap();
+
+        let p2 = resolve_sequential_output_path(&temp, "Clip", "x=x+5", "Final", "mkv");
+        assert_eq!(p2.file_name().unwrap().to_str().unwrap(), "Clip 6 Final.mkv");
+
+        let _ = std::fs::remove_dir_all(&temp);
     }
 }

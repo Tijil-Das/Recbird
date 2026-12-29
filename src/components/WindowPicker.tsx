@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import { Crosshair, RefreshCw, Search, ShieldAlert, AlertTriangle, Monitor } from "lucide-react";
+import { RefreshCw, Search, ShieldAlert, AlertTriangle, Monitor } from "lucide-react";
 import type { MonitorInfo, WindowInfo } from "../types";
 
 interface Props {
@@ -138,13 +138,6 @@ export default function WindowPicker({
             />
             Show all
           </label>
-          <button
-            disabled={disabled}
-            onClick={() => invoke("open_click_to_pick_overlay")}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-zinc-200 px-2.5 py-1.5 text-xs font-medium hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
-          >
-            <Crosshair className="h-3.5 w-3.5" /> Click to Pick
-          </button>
           <button
             disabled={disabled}
             onClick={refresh}

@@ -199,6 +199,25 @@ impl Default for AdvancedVideoConfig {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SequentialNamingConfig {
+    pub enabled: bool,
+    pub prefix: String,
+    pub equation: String,
+    pub suffix: String,
+}
+
+impl Default for SequentialNamingConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            prefix: String::new(),
+            equation: "x=x+1".to_string(),
+            suffix: String::new(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppConfig {
     pub schema_version: u32,
     pub follow_window: bool,
@@ -212,6 +231,8 @@ pub struct AppConfig {
     pub pause_behavior: PauseBehavior,
     pub output_dir: PathBuf,
     pub filename_template: String,
+    #[serde(default)]
+    pub sequential_naming: SequentialNamingConfig,
     pub format: ContainerFormat,
     pub codec: VideoCodec,
     pub quality: QualityPreset,
@@ -255,6 +276,7 @@ impl Default for AppConfig {
             pause_behavior: PauseBehavior::Stitch,
             output_dir: default_videos,
             filename_template: "{date}_{time}_{app}_{part}".to_string(),
+            sequential_naming: SequentialNamingConfig::default(),
             format: ContainerFormat::Mkv,
             codec: VideoCodec::H264,
             quality: QualityPreset::Best,

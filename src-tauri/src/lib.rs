@@ -12,7 +12,7 @@ use recbird_engine::{
         list_recordings_in_dir, rename_recording_file, repair_mkv_in_place, write_markers_sidecar,
         MarkerRecord, RecordingItem,
     },
-    naming::{resolve_unique_output_path, NamingContext},
+    naming::{resolve_sequential_output_path, resolve_unique_output_path, NamingContext},
     pipeline::{CaptureTarget, PipelineConfig, RecordingPipeline},
     presets::{compute_preset_summary, probe_encoder_capabilities, PresetSummary},
     state::StateTransition,
@@ -140,8 +140,17 @@ impl AppState {
                     part: 1,
                     ..NamingContext::default()
                 };
-                let out_path =
-                    resolve_unique_output_path(&cfg.output_dir, &cfg.filename_template, "mkv", &ctx);
+                let out_path = if cfg.sequential_naming.enabled {
+                    resolve_sequential_output_path(
+                        &cfg.output_dir,
+                        &cfg.sequential_naming.prefix,
+                        &cfg.sequential_naming.equation,
+                        &cfg.sequential_naming.suffix,
+                        "mkv",
+                    )
+                } else {
+                    resolve_unique_output_path(&cfg.output_dir, &cfg.filename_template, "mkv", &ctx)
+                };
 
                 let (width, height) = if cfg.follow_window
                     && cfg.follow_mode == FollowMode::FixedRecordingDimension
