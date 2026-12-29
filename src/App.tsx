@@ -4,12 +4,10 @@ import { listen } from "@tauri-apps/api/event";
 import {
   Circle,
   Keyboard,
-  Moon,
   Pause,
   Play,
   Settings,
   Square,
-  Sun,
   Video,
 } from "lucide-react";
 import type {
@@ -31,7 +29,6 @@ import {
 } from "./components/ui";
 
 type TabId = "record" | "shortcuts" | "settings";
-type ThemeMode = "dark" | "light";
 
 function fmtTime(ms: number): string {
   const s = Math.floor(ms / 1000);
@@ -52,10 +49,6 @@ export default function App() {
   if (isBarWindow) return <ShowUpBar />;
 
   const [tab, setTab] = useState<TabId>("record");
-  const [theme, setTheme] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem("recbird-theme");
-    return saved === "light" ? "light" : "dark";
-  });
   const [config, setConfig] = useState<AppConfig | null>(null);
   const [snapshot, setSnapshot] = useState<EngineSnapshot>({
     state: "idle",
@@ -81,11 +74,6 @@ export default function App() {
   const [selectedMonitor, setSelectedMonitor] = useState<number | null>(null);
   const [selectedTitle, setSelectedTitle] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: "info" | "success" | "error" } | null>(null);
-
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem("recbird-theme", theme);
-  }, [theme]);
 
   useEffect(() => {
     invoke<AppConfig>("get_config").then(setConfig).catch(() => {});
@@ -227,17 +215,6 @@ export default function App() {
             })}
           </nav>
         </div>
-
-        <div className="border-t border-[var(--border-subtle)] pt-3">
-          <Button
-            variant="quiet"
-            className="w-full justify-start"
-            onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
-            icon={theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          >
-            {theme === "dark" ? "Light theme" : "Dark theme"}
-          </Button>
-        </div>
       </aside>
 
       {/* Main Content + Fixed Bottom Bar */}
@@ -359,21 +336,6 @@ export default function App() {
                         checked={config.auto_rebind}
                         onCheckedChange={(v) => updateConfig({ auto_rebind: v })}
                       />
-                    }
-                  />
-                </Section>
-
-                <Section title="Appearance" defaultOpen={true}>
-                  <SettingRow
-                    label="Theme"
-                    help="Switch between light and dark appearance"
-                    control={
-                      <Button
-                        variant="secondary"
-                        onClick={() => setTheme((t) => (t === "dark" ? "light" : "dark"))}
-                      >
-                        {theme === "dark" ? "Dark" : "Light"}
-                      </Button>
                     }
                   />
                 </Section>
