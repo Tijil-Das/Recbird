@@ -173,6 +173,9 @@ impl AppState {
                     fixed_dimension: cfg.fixed_dimension.clone(),
                     audio: cfg.audio.clone(),
                     anti_minimize: cfg.anti_minimize && cfg.follow_window,
+                    codec: cfg.codec,
+                    quality: cfg.quality,
+                    sharp_text_444: cfg.advanced_video.sharp_text_444,
                 };
 
                 match RecordingPipeline::start(pipe_cfg) {

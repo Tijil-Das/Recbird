@@ -571,3 +571,95 @@ pub fn debug_dump_texture_png(
     writer.write_image_data(&rgba)?;
     Ok(())
 }
+
+/// Reads a D3D11 `BGRA8` texture into a tightly-packed `width * height * 4` byte buffer
+/// (cropping/padding to `out_w x out_h` with 1:1 physical pixels, no resampling).
+pub fn read_bgra_frame_bytes(
+    d3d: &D3D11Context,
+    tex: &ID3D11Texture2D,
+    out_w: u32,
+    out_h: u32,
+    staging: &mut Option<ID3D11Texture2D>,
+) -> Result<Vec<u8>> {
+    use windows::Win32::Graphics::Direct3D11::{
+        D3D11_CPU_ACCESS_READ, D3D11_MAP_READ, D3D11_MAPPED_SUBRESOURCE, D3D11_TEXTURE2D_DESC,
+        D3D11_USAGE_STAGING,
+    };
+
+    let mut desc = D3D11_TEXTURE2D_DESC::default();
+    unsafe {
+        tex.GetDesc(&mut desc);
+    }
+
+    let recreate = match staging {
+        Some(s) => {
+            let mut sd = D3D11_TEXTURE2D_DESC::default();
+            unsafe { s.GetDesc(&mut sd) };
+            sd.Width != desc.Width || sd.Height != desc.Height || sd.Format != desc.Format
+        }
+        None => true,
+    };
+    if recreate {
+        let stg_desc = D3D11_TEXTURE2D_DESC {
+            Width: desc.Width,
+            Height: desc.Height,
+            MipLevels: 1,
+            ArraySize: 1,
+            Format: desc.Format,
+            SampleDesc: DXGI_SAMPLE_DESC {
+                Count: 1,
+                Quality: 0,
+            },
+            Usage: D3D11_USAGE_STAGING,
+            BindFlags: 0,
+            CPUAccessFlags: D3D11_CPU_ACCESS_READ.0 as u32,
+            MiscFlags: 0,
+        };
+        let mut stg = None;
+        unsafe {
+            d3d.device
+                .CreateTexture2D(&stg_desc, None, Some(&mut stg))
+                .context("CreateTexture2D staging bgra")?;
+        }
+        *staging = stg;
+    }
+
+    let stg = staging.as_ref().unwrap();
+    unsafe {
+        d3d.context.CopyResource(stg, tex);
+    }
+    let mut mapped = D3D11_MAPPED_SUBRESOURCE::default();
+    unsafe {
+        d3d.context
+            .Map(stg, 0, D3D11_MAP_READ, 0, Some(&mut mapped))
+            .context("Map staging bgra")?;
+    }
+
+    let copy_w = desc.Width.min(out_w) as usize;
+    let copy_h = desc.Height.min(out_h) as usize;
+    let pitch = mapped.RowPitch as usize;
+    let base = mapped.pData as *const u8;
+    if base.is_null() || pitch < copy_w * 4 {
+        unsafe {
+            d3d.context.Unmap(stg, 0);
+        }
+        anyhow::bail!("Invalid mapped staging surface (null={})", base.is_null());
+    }
+    let mut out = vec![0u8; (out_w * out_h * 4) as usize];
+    let dst_stride = (out_w * 4) as usize;
+
+    for y in 0..copy_h {
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                base.add(y * pitch),
+                out.as_mut_ptr().add(y * dst_stride),
+                copy_w * 4,
+            );
+        }
+    }
+
+    unsafe {
+        d3d.context.Unmap(stg, 0);
+    }
+    Ok(out)
+}

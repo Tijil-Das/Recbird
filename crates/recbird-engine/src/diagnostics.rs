@@ -81,29 +81,20 @@ pub struct PerRecordingReport {
 }
 
 pub fn query_primary_gpu_info() -> (String, String) {
-    use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIFactory1};
+    use windows::Win32::Graphics::Gdi::{EnumDisplayDevicesW, DISPLAY_DEVICEW};
+    let mut dd = DISPLAY_DEVICEW {
+        cb: std::mem::size_of::<DISPLAY_DEVICEW>() as u32,
+        ..Default::default()
+    };
     unsafe {
-        if let Ok(factory) = CreateDXGIFactory1::<IDXGIFactory1>() {
-            if let Ok(adapter) = factory.EnumAdapters1(0) {
-                if let Ok(desc) = adapter.GetDesc1() {
-                    let end = desc
-                        .Description
-                        .iter()
-                        .position(|&c| c == 0)
-                        .unwrap_or(desc.Description.len());
-                    let name = String::from_utf16_lossy(&desc.Description[..end]);
-                    let vendor = match desc.VendorId {
-                        0x10DE => "NVIDIA",
-                        0x8086 => "Intel",
-                        0x1002 => "AMD",
-                        _ => "Other",
-                    };
-                    return (
-                        name,
-                        format!("Vendor={vendor} (0x{:04X}), DeviceId=0x{:04X}", desc.VendorId, desc.DeviceId),
-                    );
-                }
-            }
+        if EnumDisplayDevicesW(None, 0, &mut dd, 0).as_bool() {
+            let end = dd
+                .DeviceString
+                .iter()
+                .position(|&c| c == 0)
+                .unwrap_or(dd.DeviceString.len());
+            let name = String::from_utf16_lossy(&dd.DeviceString[..end]);
+            return (name, "Primary Display Adapter".to_string());
         }
     }
     ("Unknown GPU".to_string(), "Unknown".to_string())

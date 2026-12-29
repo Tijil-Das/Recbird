@@ -18,9 +18,12 @@ use windows::Win32::System::WinRT::Graphics::Capture::IGraphicsCaptureItemIntero
 
 #[derive(Clone)]
 pub struct CapturedFrame {
+    pub _frame: Direct3D11CaptureFrame,
     pub texture: ID3D11Texture2D,
     pub content_size: SizeInt32,
 }
+
+unsafe impl Send for CapturedFrame {}
 
 pub struct WgcCapture {
     frame_pool: Direct3D11CaptureFramePool,
@@ -104,6 +107,7 @@ impl WgcCapture {
                             if let Ok(tex) = extract_texture(&frame) {
                                 if let Ok(sz) = frame.ContentSize() {
                                     *latest_cb.lock() = Some(CapturedFrame {
+                                        _frame: frame,
                                         texture: tex,
                                         content_size: sz,
                                     });

@@ -43,6 +43,9 @@ fn records_window_to_valid_mkv() {
         fixed_dimension: Default::default(),
         audio: Default::default(),
         anti_minimize: false,
+        codec: recbird_engine::config::VideoCodec::H264,
+        quality: recbird_engine::QualityPreset::Best,
+        sharp_text_444: false,
     };
 
     let pipeline = RecordingPipeline::start(cfg).expect("pipeline start");
@@ -93,6 +96,9 @@ fn records_50_rapid_pause_resume_without_crash() {
         fixed_dimension: Default::default(),
         audio: Default::default(),
         anti_minimize: false,
+        codec: recbird_engine::config::VideoCodec::H264,
+        quality: recbird_engine::QualityPreset::Best,
+        sharp_text_444: false,
     };
 
     let pipeline = RecordingPipeline::start(cfg).expect("pipeline start");
@@ -155,6 +161,9 @@ fn records_1366x768_60fps_to_valid_mkv() {
         fixed_dimension: Default::default(),
         audio: Default::default(),
         anti_minimize: false,
+        codec: recbird_engine::config::VideoCodec::H264,
+        quality: recbird_engine::QualityPreset::Best,
+        sharp_text_444: false,
     };
 
     let pipeline = RecordingPipeline::start(cfg).expect("pipeline start");
@@ -205,6 +214,9 @@ fn records_10s_window_to_playable_mkv_with_step_logs() {
         fixed_dimension: Default::default(),
         audio: Default::default(),
         anti_minimize: false,
+        codec: recbird_engine::config::VideoCodec::H264,
+        quality: recbird_engine::QualityPreset::Best,
+        sharp_text_444: false,
     };
 
     let pipeline = RecordingPipeline::start(cfg).expect("pipeline start");
