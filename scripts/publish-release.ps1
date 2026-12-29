@@ -50,7 +50,15 @@ $cleanVersion = $Version.TrimStart("v")
 $tag = "v$cleanVersion"
 
 if (-not $Notes) {
-    $Notes = Read-Host "Release notes (optional, press Enter to skip)"
+    if (Test-Path "RELEASE_NOTES.md") {
+        $useFile = Read-Host "Found RELEASE_NOTES.md. Use it for release notes? (Y/n)"
+        if ($useFile -ne "n" -and $useFile -ne "N") {
+            $Notes = Get-Content "RELEASE_NOTES.md" -Raw
+        }
+    }
+    if (-not $Notes) {
+        $Notes = Read-Host "Release notes (optional, press Enter to skip)"
+    }
 }
 
 Write-Host ""
