@@ -139,7 +139,7 @@ impl RecordingPipeline {
             let last_error = Arc::new(Mutex::new(None));
             let clock = Arc::new(Mutex::new(MonotonicClock::start_now()));
 
-            let (bgra_tx, bgra_rx) = bounded::<Arc<Vec<u8>>>(4);
+            let (bgra_tx, bgra_rx) = bounded::<Arc<Vec<u8>>>(16);
             let enc_count = Arc::clone(&encoded_frames);
             let enc_err = Arc::clone(&last_error);
             let enc_bytes = Arc::clone(&bytes_written);
