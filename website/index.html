@@ -431,7 +431,7 @@ footer a:hover{color:#fff;text-decoration:underline}
         <div class="fframe" id="fframe"><span>Recorded</span></div>
       </div>
       <div class="row">
-        <div class="seg" role="group" aria-label="Framing"><button type="button" data-frame="Track size" aria-pressed="true">Track size</button><button type="button" data-frame="Fixed area" aria-pressed="false">Fixed area</button></div>
+        <div class="seg" role="group" aria-label="Framing"><button type="button" data-frame="Follow size" aria-pressed="true">Follow size</button><button type="button" data-frame="Fixed area" aria-pressed="false">Fixed area</button></div>
         <label class="range">Resize window <input type="range" id="resize" min="0" max="100" value="55"></label>
       </div>
     </article>
@@ -443,7 +443,7 @@ footer a:hover{color:#fff;text-decoration:underline}
         <div class="src" data-src="other">Other apps<span class="eq"><i></i><i></i><i></i><i></i><i></i></span></div>
         <div class="src" data-src="mic">Microphone<span class="eq"><i></i><i></i><i></i><i></i><i></i></span></div>
       </div>
-      <div class="row"><div class="seg" role="group" aria-label="Sound to record"><button type="button" data-audio="App only" data-on="app" aria-pressed="true">App only</button><button type="button" data-audio="System sound" data-on="app other" aria-pressed="false">System</button><button type="button" data-audio="Microphone" data-on="mic" aria-pressed="false">Mic</button></div></div>
+      <div class="row"><div class="seg" role="group" aria-label="Sound to record"><button type="button" data-audio="This app" data-on="app" aria-pressed="true">This app</button><button type="button" data-audio="System" data-on="app other" aria-pressed="false">System</button><button type="button" data-audio="Microphone" data-on="mic" aria-pressed="false">Microphone</button></div></div>
     </article>
 
     <article class="card s2">
@@ -452,7 +452,7 @@ footer a:hover{color:#fff;text-decoration:underline}
         <div class="fl"><span class="dot"></span><span data-time>00:00</span><span>&#10073;&#10073;</span><span>&#9632;</span></div>
         <div class="tb"><em></em><span>Tray</span></div>
       </div>
-      <div class="row"><div class="seg" role="group" aria-label="Recorder display"><button type="button" data-view="bar" aria-pressed="true">Small bar</button><button type="button" data-view="tray" aria-pressed="false">Tray only</button></div></div>
+      <div class="row"><div class="seg" role="group" aria-label="Recorder display"><button type="button" data-view="bar" aria-pressed="true">Recording bar</button><button type="button" data-view="tray" aria-pressed="false">Tray only</button></div></div>
     </article>
 
     <article class="card s4">
@@ -505,10 +505,10 @@ footer a:hover{color:#fff;text-decoration:underline}
     </li>
     <li><h3>Choose your settings</h3><p>Set framing, quality, audio and where to save.</p>
       <div class="panel"><dl class="set">
-        <div><dt>Framing</dt><dd id="s-frame">Track size</dd></div>
+        <div><dt>Framing</dt><dd id="s-frame">Follow size</dd></div>
         <div><dt>Quality</dt><dd id="s-quality">Medium</dd></div>
-        <div><dt>Audio</dt><dd id="s-audio">App only</dd></div>
-        <div><dt>Save as</dt><dd data-ext-upper>MKV</dd></div>
+        <div><dt>Audio</dt><dd id="s-audio">This app</dd></div>
+        <div><dt>Format</dt><dd data-ext-upper>MKV</dd></div>
       </dl></div>
     </li>
     <li><h3>Record</h3><p>Press Start or use a shortcut, then carry on with other work.</p>
@@ -556,17 +556,7 @@ footer a:hover{color:#fff;text-decoration:underline}
     <a class="btn sun" id="dl" href="https://github.com/Tijil-Das/Recbird/releases/latest/download/Recbird-setup.exe" download="Recbird-setup.exe">Download for Windows (.exe)</a>
     <div id="note" role="status"></div>
   </div>
-  <svg class="bird" viewBox="0 0 200 180" aria-hidden="true">
-    <rect x="12" y="20" width="176" height="140" rx="14" fill="#0b0d18" stroke="#ff8038" stroke-width="3" stroke-dasharray="10 9"/>
-    <rect x="32" y="128" width="136" height="12" rx="6" fill="#ff8038"/>
-    <path d="M58 112 22 140l52-12Z" fill="#4d6bff"/>
-    <circle cx="94" cy="84" r="48" fill="#4d6bff"/>
-    <path d="M50.5 105c24 3 57-2 91-17a48 48 0 0 1-91 17Z" fill="#ff8038"/>
-    <path d="m130 56 50 24-42 14Z" fill="#ffd03a"/>
-    <circle cx="107" cy="69" r="16" fill="#fff"/>
-    <circle cx="111" cy="69" r="8.5" fill="#dc1f40"/>
-    <path d="M56 70c18-6 40 2 46 22-20 8-40 4-46-22Z" fill="#2a44df"/>
-  </svg>
+  <img class="bird" src="./recbird-icon.png" alt="Recbird" style="max-width:220px;border-radius:50%" />
 </div></section>
 </main>
 
