@@ -17,35 +17,30 @@
 
 ## Cover It. It Keeps Recording.
 
-Most screen recorders capture whatever is on top of your screen. **Recbird locks onto the window you choose** using Windows Graphics Capture (WGC) — so you can drag other apps, browsers, or notes right over it while your recording stays 100% clean.
-
 ```mermaid
 flowchart LR
-    subgraph Desktop["Your Desktop (Covered)"]
-        direction TB
-        Top["🗂️ Other App / Browser<br/><i>Sitting on top, blocking your view</i>"]
-        Target["🎬 Target Window<br/><i>Covered underneath</i>"]
-        Top -.->|"covers"| Target
+    subgraph Desktop["Your Desktop"]
+        Top["Other App / Browser (on top)"]
+        Target["Target Window (covered)"]
+        Top -. "covers" .-> Target
     end
 
-    Target -->|"WGC + D3D11<br/>Direct GPU Capture"| Output["✅ Recbird Output<br/><b>Clean, unobstructed video</b>"]
+    Target -- "WGC + D3D11" --> Output["Recbird Output: Clean Video"]
 ```
 
 ## Lightweight & Fast
 
-- **Tiny Footprint, Native Speed**: Built with **Rust** and **Tauri v2** — no heavy Electron runtime, instant launch, and minimal RAM/CPU usage.
-- **Zero-Copy GPU Pipeline**: Frames stay on the GPU from Windows Graphics Capture (D3D11) straight into hardware encoding (`H.264`, `HEVC`, `AV1`) via Intel Quick Sync / Media Foundation.
-- **Stay in Flow**: Work freely on top of your recorded window without Alt-Tabbing or ruining takes.
+- **Native Rust + Tauri v2**: Zero Electron bloat, instant launch, minimal RAM/CPU.
+- **Zero-Copy GPU Pipeline**: D3D11 + WGC straight to `H.264` / `HEVC` / `AV1` hardware encoding.
+- **Covered-Window Capture**: Work on top of the recorded window without ruining takes.
 
 ## Features
 
-- **GPU-Resident Window & Screen Capture**: Uses Windows Graphics Capture (WGC) on D3D11 with Intel Quick Sync / Media Foundation hardware encoding (`H.264`, `HEVC`, `AV1`) and constant-quality presets (`Low`, `Medium`, `Best`) or custom bitrate.
-- **Per-App Audio Isolation**: Captures only the target application's audio via WASAPI process-tree loopback, alongside independent System Audio and Microphone toggles, live level meters, and volume sliders.
-- **Crash-Safe Recording**: Records to Matroska (`.mkv`) so unexpected power loss or process termination never corrupts your footage, with optional automatic remux to `.mp4`.
-- **Sequential Equation Naming**: Automatically name output files using `<prefix> <equation> <suffix>` (e.g. `x=x+1`, `x=x+5`) or standard date/time/app templates.
-- **Smart Window Handling**: Automatic DPI-aware sizing, anti-minimize protection, and Chromium occlusion detection with graceful relaunch.
-- **Global Shortcuts & Floating Bar**: Start/stop, pause/resume, add markers, or toggle the minimal floating recording bar from anywhere.
-- **Built-in Twin Updater**: Check for and install new releases directly from **Settings → About**, powered by GitHub Actions CI builds.
+- **Per-App Audio**: WASAPI process-tree loopback + independent System Audio & Mic controls.
+- **Crash-Safe `.mkv`**: Never lose footage on power loss, with optional auto-remux to `.mp4`.
+- **Smart Window Handling**: DPI-aware sizing, anti-minimize, and Chromium occlusion recovery.
+- **Global Shortcuts & Floating Bar**: Start/stop, pause, and add markers from anywhere.
+- **Built-in Updater**: Check and install GitHub Releases updates from **Settings -> About**.
 
 ## Requirements
 
@@ -55,20 +50,13 @@ flowchart LR
 ## Development
 
 ```powershell
-# Install frontend dependencies
 npm install
-
-# Run in development mode
 cargo tauri dev
-
-# Run workspace tests
 cargo test --workspace -- --test-threads=1
 ```
 
-## Publishing a Release (Maintainers)
-
-Releases are compiled in GitHub Actions (`.github/workflows/release.yml`) and published automatically when a version tag is pushed:
+## Publishing a Release
 
 ```powershell
-.\scripts\publish-release.ps1 -Version 0.1.0
+.\scripts\publish-release.ps1 -Version 1.0.0
 ```
