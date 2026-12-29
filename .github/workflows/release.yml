@@ -34,7 +34,7 @@ jobs:
         run: npm ci
 
       - name: Build Tauri NSIS installer
-        run: npx tauri build --bundles nsis
+        run: npx --yes @tauri-apps/cli@2 build --bundles nsis
 
       - name: Prepare release assets (Recbird-setup.exe + latest.json)
         shell: pwsh
