@@ -1,3 +1,5 @@
+mod updater;
+
 use parking_lot::Mutex;
 use recbird_engine::{
     audio::{list_audio_input_devices, AudioDeviceInfo},
@@ -841,7 +843,9 @@ pub fn run() {
             delete_recording_to_trash,
             repair_recording,
             export_diagnostics,
-            set_launch_at_startup
+            set_launch_at_startup,
+            updater::check_for_updates,
+            updater::download_and_install_update
         ])
         .run(tauri::generate_context!())
         .expect("error while running Recbird");

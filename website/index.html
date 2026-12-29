@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Recbird — Hardware-Accelerated Windows Screen &amp; Window Recorder</title>
+    <link rel="icon" type="image/png" href="./recbird-icon.png" />
+    <style>
+      :root {
+        --bg: #111113;
+        --surface: #18181b;
+        --raised: #222226;
+        --border: #2c2c32;
+        --text: #f2f2f3;
+        --muted: #b4b4ba;
+        --accent: #3b82f6;
+        --record: #f43f5e;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+      }
+      .container {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 20px 0;
+        border-bottom: 1px solid var(--border);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        font-weight: 600;
+        font-size: 18px;
+        text-decoration: none;
+        color: var(--text);
+      }
+      .brand img {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+      }
+      .nav-links {
+        display: flex;
+        align-items: center;
+        gap: 20px;
+      }
+      .nav-links a {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 14px;
+      }
+      .nav-links a:hover {
+        color: var(--text);
+      }
+      .hero {
+        padding: 72px 0 56px;
+        text-align: center;
+      }
+      .hero-icon {
+        width: 84px;
+        height: 84px;
+        border-radius: 50%;
+        margin-bottom: 24px;
+      }
+      .hero h1 {
+        font-size: clamp(32px, 5vw, 48px);
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.15;
+        margin-bottom: 16px;
+      }
+      .hero p {
+        max-width: 620px;
+        margin: 0 auto 32px;
+        color: var(--muted);
+        font-size: 17px;
+      }
+      .cta-group {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 12px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 42px;
+        padding: 0 22px;
+        border-radius: 6px;
+        font-size: 15px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: opacity 120ms ease, background-color 120ms ease;
+      }
+      .btn-primary {
+        background: var(--record);
+        color: #fff;
+      }
+      .btn-primary:hover {
+        opacity: 0.92;
+      }
+      .btn-secondary {
+        background: var(--surface);
+        color: var(--text);
+        border: 1px solid var(--border);
+      }
+      .btn-secondary:hover {
+        background: var(--raised);
+      }
+      .meta {
+        margin-top: 14px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 16px;
+        padding: 24px 0 64px;
+      }
+      .card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 22px;
+      }
+      .card h3 {
+        font-size: 16px;
+        font-weight: 600;
+        margin-bottom: 8px;
+      }
+      .card p {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      footer {
+        border-top: 1px solid var(--border);
+        padding: 24px 0;
+        text-align: center;
+        font-size: 13px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <a class="brand" href="#">
+          <img src="./recbird-icon.png" alt="Recbird" />
+          <span>Recbird</span>
+        </a>
+        <nav class="nav-links">
+          <a href="#features">Features</a>
+          <a href="https://github.com/Tijil-Das/Recbird">GitHub</a>
+        </nav>
+      </header>
+
+      <section class="hero">
+        <img class="hero-icon" src="./recbird-icon.png" alt="Recbird Icon" />
+        <h1>Crisp, crash-safe window recording for Windows.</h1>
+        <p>
+          Hardware-accelerated GPU capture, per-app audio isolation, sequential equation naming,
+          and crash-safe MKV recording in a lightweight native desktop app.
+        </p>
+        <div class="cta-group">
+          <a
+            class="btn btn-primary"
+            href="https://github.com/Tijil-Das/Recbird/releases/latest/download/Recbird-setup.exe"
+            download="Recbird-setup.exe"
+          >
+            Download for Windows (.exe)
+          </a>
+          <a class="btn btn-secondary" href="https://github.com/Tijil-Das/Recbird">
+            View Source on GitHub
+          </a>
+        </div>
+        <p class="meta">Windows 10 / 11 (64-bit) · Direct NSIS Installer</p>
+      </section>
+
+      <section id="features" class="grid">
+        <article class="card">
+          <h3>GPU-Resident Capture</h3>
+          <p>
+            Captures directly via Windows Graphics Capture (D3D11) to hardware Quick Sync / Media Foundation encoders with zero CPU frame copies.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Per-App Audio Isolation</h3>
+          <p>
+            Record only the target app's sound using WASAPI process-tree loopback, with independent system audio and microphone mixers.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Crash-Safe MKV</h3>
+          <p>
+            Writes incrementally to MKV so sudden power loss never corrupts your recording, with optional automatic MP4 remuxing on stop.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Sequential Equation Naming</h3>
+          <p>
+            Automatically number output files with custom equations like <code>x=x+1</code> or <code>x=x+5</code> plus optional prefix and suffix.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Chromium Occlusion Fix</h3>
+          <p>
+            Detects when Chromium windows would pause frames in the background and offers a one-click graceful relaunch without occlusion.
+          </p>
+        </article>
+        <article class="card">
+          <h3>Built-In Auto-Updater</h3>
+          <p>
+            Check for and install new GitHub Actions-compiled releases directly from Settings → About.
+          </p>
+        </article>
+      </section>
+
+      <footer>
+        Recbird · Built with Rust, Tauri, and Windows Graphics Capture.
+      </footer>
+    </div>
+  </body>
+</html>

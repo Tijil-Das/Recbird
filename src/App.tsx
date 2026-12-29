@@ -74,6 +74,14 @@ export default function App() {
   const [selectedMonitor, setSelectedMonitor] = useState<number | null>(null);
   const [selectedTitle, setSelectedTitle] = useState<string | null>(null);
   const [toast, setToast] = useState<{ message: string; tone: "info" | "success" | "error" } | null>(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
+  const [updateInfo, setUpdateInfo] = useState<{
+    current_version: string;
+    latest_version: string;
+    update_available: boolean;
+    download_url: string | null;
+  } | null>(null);
 
   useEffect(() => {
     invoke<AppConfig>("get_config").then(setConfig).catch(() => {});
@@ -341,6 +349,76 @@ export default function App() {
                 </Section>
 
                 <Section title="About" defaultOpen={true}>
+                  <SettingRow
+                    label="Version"
+                    control={
+                      <span className="tabular-nums text-[13px] text-[var(--text-secondary)]">
+                        v{updateInfo?.current_version ?? "0.1.0"}
+                      </span>
+                    }
+                  />
+                  <SettingRow
+                    label="Updates"
+                    help={
+                      updateInfo
+                        ? updateInfo.update_available
+                          ? `Update available: v${updateInfo.latest_version}`
+                          : "You are on the latest version"
+                        : "Check GitHub Releases for updates"
+                    }
+                    control={
+                      updateInfo?.update_available && updateInfo.download_url ? (
+                        <Button
+                          variant="primary"
+                          loading={installingUpdate}
+                          onClick={async () => {
+                            setInstallingUpdate(true);
+                            try {
+                              await invoke("download_and_install_update", {
+                                downloadUrl: updateInfo.download_url,
+                              });
+                              setToast({
+                                message: "Installer launched. Close Recbird to finish updating.",
+                                tone: "success",
+                              });
+                            } catch (e) {
+                              setToast({ message: String(e), tone: "error" });
+                            } finally {
+                              setInstallingUpdate(false);
+                            }
+                          }}
+                        >
+                          Install v{updateInfo.latest_version}
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="secondary"
+                          loading={checkingUpdate}
+                          onClick={async () => {
+                            setCheckingUpdate(true);
+                            try {
+                              const res = await invoke<{
+                                current_version: string;
+                                latest_version: string;
+                                update_available: boolean;
+                                download_url: string | null;
+                              }>("check_for_updates");
+                              setUpdateInfo(res);
+                              if (!res.update_available) {
+                                setToast({ message: "Recbird is up to date.", tone: "info" });
+                              }
+                            } catch (e) {
+                              setToast({ message: String(e), tone: "error" });
+                            } finally {
+                              setCheckingUpdate(false);
+                            }
+                          }}
+                        >
+                          Check for updates
+                        </Button>
+                      )
+                    }
+                  />
                   <SettingRow
                     label="Active encoder"
                     control={

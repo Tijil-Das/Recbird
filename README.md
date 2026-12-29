@@ -1,44 +1,51 @@
-# Recbird
+<div align="center">
+  <img src="public/recbird-icon.png" alt="Recbird" width="96" height="96" />
+  <h1>Recbird</h1>
+  <p><strong>Fast, crash-safe, hardware-accelerated Windows window &amp; screen recorder.</strong></p>
 
-Production-grade Windows 10 (2004 / build 19041+) and Windows 11 x64 window recorder built with **Rust + Tauri 2 + React + TypeScript + Tailwind CSS**.
+  <p>
+    <a href="https://github.com/Tijil-Das/Recbird/releases/latest/download/Recbird-setup.exe"><strong>Download Windows Installer (.exe)</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://tijil-das.github.io/Recbird/"><strong>Website</strong></a>
+    &nbsp;·&nbsp;
+    <a href="https://github.com/Tijil-Das/Recbird/releases"><strong>Releases</strong></a>
+  </p>
+</div>
+
+---
 
 ## Features
 
-- **Single-window specialization**: Records one chosen window via `Windows.Graphics.Capture` (WGC) even when unfocused or covered, with DWM border cropping and Per-Monitor V2 DPI handling.
-- **Zero-copy GPU pipeline**: `ID3D11VideoProcessor` (crop/scale/pad + BT.709 NV12 conversion) feeding Media Foundation Hardware H.264 (Intel Quick Sync, NVIDIA, AMD) with software MFT fallback.
-- **Follow modes**:
-  1. *Follow window dimensions* (fixed canvas scale-to-fit, no-upscale, or split on stable size).
-  2. *Fixed recording dimension* (`W x H` with Top-Left, Center, or Custom Offset anchor).
-- **Extra protection (anti-minimize)**: Dedicated `SetWinEventHook` thread restores minimized target windows behind their remembered z-order neighbor without stealing focus, with rapid-fight backoff.
-- **Chromium occlusion warning**: Detects Chromium-based targets and offers explicit-confirmation relaunch with `--disable-features=CalculateNativeWinOcclusion`.
-- **WASAPI Audio**: Target app process-tree loopback, system loopback, and microphone with QPC synchronization.
-- **Show-up floating bar & Silent mode**: Always-on-top, focus-free (`WS_EX_NOACTIVATE`), capture-excluded (`WDA_EXCLUDEFROMCAPTURE`) bar, plus tray controls and rebindable global shortcuts.
-- **Crash-resilient MKV & Library**: Periodic cluster flushing, in-place unfinalized MKV repair, sidecar `.markers.json`, Recycle Bin deletion, and diagnostics export.
+- **GPU-Resident Window & Screen Capture**: Uses Windows Graphics Capture (WGC) on D3D11 with Intel Quick Sync / Media Foundation hardware encoding (`H.264`, `HEVC`, `AV1`) and constant-quality presets (`Low`, `Medium`, `Best`) or custom bitrate.
+- **Per-App Audio Isolation**: Captures only the target application's audio via WASAPI process-tree loopback, alongside independent System Audio and Microphone toggles, live level meters, and volume sliders.
+- **Crash-Safe Recording**: Records to Matroska (`.mkv`) so unexpected power loss or process termination never corrupts your footage, with optional automatic remux to `.mp4`.
+- **Sequential Equation Naming**: Automatically name output files using `<prefix> <equation> <suffix>` (e.g. `x=x+1`, `x=x+5`) or standard date/time/app templates.
+- **Smart Window Handling**: Automatic DPI-aware sizing, anti-minimize protection, and Chromium occlusion detection with graceful relaunch.
+- **Global Shortcuts & Floating Bar**: Start/stop, pause/resume, add markers, or toggle the minimal floating recording bar from anywhere.
+- **Built-in Twin Updater**: Check for and install new releases directly from **Settings → About**, powered by GitHub Actions CI builds.
 
-## Building
+## Requirements
 
-Prerequisites:
-- Windows 10 (build 19041+) or Windows 11 x64
-- Rust stable (`1.85+`) + MSVC Build Tools
-- Node.js 20+ (use `npm.cmd` in PowerShell if script execution policy restricts `npm.ps1`)
+- Windows 10 (1903+) or Windows 11 (64-bit)
+- Hardware video encoder (Intel Quick Sync, NVIDIA NVENC, or AMD VCE) recommended
+
+## Development
 
 ```powershell
-npm.cmd install
-cargo test --workspace
-cargo tauri build
+# Install frontend dependencies
+npm install
+
+# Run in development mode
+cargo tauri dev
+
+# Run workspace tests
+cargo test --workspace -- --test-threads=1
 ```
 
-`cargo tauri build` produces the NSIS installer in `src-tauri/target/release/bundle/nsis/` with the WebView2 bootstrapper.
+## Publishing a Release (Maintainers)
 
-## Code Signing & Windows SmartScreen
+Releases are compiled in GitHub Actions (`.github/workflows/release.yml`) and published automatically when a version tag is pushed:
 
-An unsigned NSIS installer triggers Windows Defender SmartScreen warnings on other machines. To sign releases:
-1. Obtain an EV or OV Authenticode code-signing certificate (`.pfx` or hardware token/Azure Trusted Signing).
-2. Configure `bundle.windows.certificateThumbprint` and `bundle.windows.timestampUrl` in `src-tauri/tauri.conf.json`, or sign the built installer with `signtool.exe sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 Recbird_0.1.0_x64-setup.exe`.
-
-## Known Limitations
-
-- **Elevated targets**: If the target window runs as Administrator, Recbird must also be run as Administrator for anti-minimize restoration (`SetWindowPlacement` / `SetWindowPos`) to succeed.
-- **Protected windows**: Windows marked with `WDA_EXCLUDEFROMCAPTURE` / DRM will appear black or unavailable per OS security boundaries.
-- **WebM / FFmpeg LGPL**: WebM output is disabled in the UI until an LGPL-only shared FFmpeg build is bundled; built-in Media Foundation H.264 + native Matroska muxer works out of the box with zero GPL dependencies.
-- **4-hour / 8-hour soak & multi-monitor**: Automated unit and short live-capture tests ran on Intel HD Graphics 520; long-duration 4h/8h soak tests and multi-GPU (NVENC/AMF) hardware paths require dedicated soak runs on target hardware.
+```powershell
+.\scripts\publish-release.ps1 -Version 0.1.0
+```
