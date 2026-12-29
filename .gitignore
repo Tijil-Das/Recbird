@@ -1,0 +1,8 @@
+target/
+node_modules/
+dist/
+scratch_dump/
+scratch_bench/
+*.mkv
+*.mp4
+*.log

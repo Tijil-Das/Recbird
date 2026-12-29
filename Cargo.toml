@@ -1,0 +1,29 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/recbird-engine",
+    "src-tauri",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+authors = ["Recbird Contributors"]
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+anyhow = "1.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+tracing-appender = "0.2"
+crossbeam-channel = "0.5"
+parking_lot = "0.12"
+regex = "1.11"
+chrono = { version = "0.4", features = ["serde"] }
+libloading = "0.8"
+trash = "5.2"
+wasapi = "0.29"
+windows = "0.101"

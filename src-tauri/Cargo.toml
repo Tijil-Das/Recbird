@@ -1,0 +1,27 @@
+[package]
+name = "recbird"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "recbird_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[dependencies]
+recbird-engine = { path = "../crates/recbird-engine" }
+tauri = { version = "2.13", features = ["tray-icon", "image-png"] }
+tauri-plugin-global-shortcut = "2.4"
+tauri-plugin-single-instance = "2.5"
+tauri-plugin-dialog = "2.9"
+tauri-plugin-notification = "2.8"
+tauri-plugin-autostart = "2.7"
+serde.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+parking_lot.workspace = true
+anyhow.workspace = true
+trash.workspace = true
