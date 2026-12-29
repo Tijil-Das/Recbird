@@ -1,0 +1,88 @@
+:root,
+[data-theme="light"] {
+  --bg-app: #F6F6F7;
+  --bg-surface: #FFFFFF;
+  --bg-raised: #EFEFF2;
+  --bg-hover: #E8E8EC;
+  --bg-active: #DFDFE5;
+  --border-subtle: #DEDEE2;
+  --border-control: #B8B8C2;
+  --text-primary: #1A1A1C;
+  --text-secondary: #55555C;
+  --text-on-accent: #FFFFFF;
+  --accent: #2563EB;
+  --accent-hover: #1D4ED8;
+  --accent-subtle: rgba(37, 99, 235, 0.10);
+  --record: #DC2626;
+  --record-hover: #B91C1C;
+  --record-subtle: rgba(220, 38, 38, 0.10);
+  --warning: #B45309;
+  --warning-bg: rgba(217, 119, 6, 0.10);
+  --warning-border: rgba(217, 119, 6, 0.35);
+  --success: #15803D;
+
+  --font-sans: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "Consolas", monospace;
+
+  --text-caption: 12px;
+  --leading-caption: 16px;
+  --text-body: 14px;
+  --leading-body: 20px;
+  --text-section: 18px;
+  --leading-section: 24px;
+  --text-page: 20px;
+  --leading-page: 28px;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+
+  --radius-control: 4px;
+  --radius-panel: 8px;
+
+  --control-height: 32px;
+  --sidebar-width: 200px;
+
+  --duration-fast: 100ms;
+  --duration-normal: 150ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg-app: #1B1B1C;
+  --bg-surface: #232325;
+  --bg-raised: #2C2C2F;
+  --bg-hover: #333337;
+  --bg-active: #3A3A3F;
+  --border-subtle: #38383C;
+  --border-control: #52525A;
+  --text-primary: #F2F2F3;
+  --text-secondary: #B4B4BA;
+  --text-on-accent: #FFFFFF;
+  --accent: #3B82F6;
+  --accent-hover: #2563EB;
+  --accent-subtle: rgba(59, 130, 246, 0.16);
+  --record: #DC2626;
+  --record-hover: #B91C1C;
+  --record-subtle: rgba(220, 38, 38, 0.16);
+  --warning: #F59E0B;
+  --warning-bg: rgba(245, 158, 11, 0.12);
+  --warning-border: rgba(245, 158, 11, 0.35);
+  --success: #22C55E;
+
+  color-scheme: dark;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  [data-theme="light"],
+  [data-theme="dark"] {
+    --duration-fast: 0ms;
+    --duration-normal: 0ms;
+  }
+}

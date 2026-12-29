@@ -14,10 +14,10 @@
       {
         "label": "main",
         "title": "Recbird",
-        "width": 1060,
+        "width": 1100,
         "height": 720,
-        "minWidth": 860,
-        "minHeight": 600,
+        "minWidth": 960,
+        "minHeight": 640,
         "resizable": true,
         "center": true
       }
