@@ -41,7 +41,7 @@ jobs:
         run: |
           $tag = if ("${{ github.ref_name }}".StartsWith("v")) { "${{ github.ref_name }}" } else { "${{ inputs.tag }}" }
           $version = $tag.TrimStart("v")
-          $nsisDir = "src-tauri/target/release/bundle/nsis"
+          $nsisDir = "target/release/bundle/nsis"
           $exe = Get-ChildItem -Path $nsisDir -Filter "*-setup.exe" | Select-Object -First 1
           if (-not $exe) { throw "NSIS setup.exe not found in $nsisDir" }
 
