@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$Version,
     [string]$Notes
 )
@@ -21,11 +21,17 @@ try {
     $currentVersion = $pkg.version
 
     Clear-Host
-    Write-Host "==========================================" -ForegroundColor DarkCyan
-    Write-Host "         Recbird Release Publisher        " -ForegroundColor Cyan
-    Write-Host "==========================================" -ForegroundColor DarkCyan
-    Write-Host " Current version : v$currentVersion" -ForegroundColor Gray
-    Write-Host " Repository      : Tijil-Das/Recbird" -ForegroundColor Gray
+    Write-Host ""
+    Write-Host "  ██████╗ ███████╗ ██████╗██████╗ ██╗██████╗ ██████╗ " -ForegroundColor Yellow
+    Write-Host "  ██╔══██╗██╔════╝██╔════╝██╔══██╗██║██╔══██╗██╔══██╗" -ForegroundColor Yellow
+    Write-Host "  ██████╔╝█████╗  ██║     ██████╔╝██║██████╔╝██║  ██║" -ForegroundColor Yellow
+    Write-Host "  ██╔══██╗██╔══╝  ██║     ██╔══██╗██║██╔══██╗██║  ██║" -ForegroundColor Yellow
+    Write-Host "  ██║  ██║███████╗╚██████╗██████╔╝██║██║  ██║██████╔╝" -ForegroundColor Yellow
+    Write-Host "  ╚═╝  ╚═╝╚══════╝ ╚═════╝╚═════╝ ╚═╝╚═╝  ╚═╝╚═════╝ " -ForegroundColor Yellow
+    Write-Host "                 Release Publisher CLI               " -ForegroundColor DarkYellow
+    Write-Host ""
+    Write-Host "  Current version : v$currentVersion" -ForegroundColor Gray
+    Write-Host "  Repository      : Tijil-Das/Recbird" -ForegroundColor Gray
     Write-Host ""
 
     if (-not $Version) {
