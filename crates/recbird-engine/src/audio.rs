@@ -305,16 +305,34 @@ fn run_wasapi_loop(
 
     let blockalign = desired_format.get_blockalign() as usize;
     let mut raw_buf = VecDeque::<u8>::with_capacity(blockalign * 4800);
+    let mut last_packet_at = std::time::Instant::now();
+    // 20ms of stereo 48kHz silence (960 frames * 2 channels = 1920 f32 samples)
+    let silence_20ms = vec![0.0f32; (TARGET_SAMPLE_RATE / 50) * TARGET_CHANNELS];
 
     while !stop_flag.load(Ordering::Relaxed) {
-        if h_event.wait_for_event(50).is_err() {
-            continue;
-        }
+        let signaled = h_event.wait_for_event(25).is_ok();
         raw_buf.clear();
-        let avail = capture_client.get_next_packet_size().unwrap_or(Some(0)).unwrap_or(0);
+        let avail = if signaled {
+            capture_client.get_next_packet_size().unwrap_or(Some(0)).unwrap_or(0)
+        } else {
+            0
+        };
         if avail == 0 {
+            if !paused_flag.load(Ordering::Relaxed)
+                && last_packet_at.elapsed() >= Duration::from_millis(25)
+            {
+                let qpc = query_qpc_counter();
+                let pts_100ns = clock.lock().active_ns_at(qpc) / 100;
+                let _ = tx.try_send(AudioChunk {
+                    source: kind,
+                    pts_100ns,
+                    samples: silence_20ms.clone(),
+                });
+                last_packet_at = std::time::Instant::now();
+            }
             continue;
         }
+        last_packet_at = std::time::Instant::now();
         capture_client
             .read_from_device_to_deque(&mut raw_buf)
             .map_err(|e| anyhow::anyhow!("read_from_device_to_deque: {e:?}"))?;

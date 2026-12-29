@@ -294,6 +294,7 @@ impl RecordingPipeline {
         let p_stop = Arc::clone(&stop_flag);
         let p_paused = Arc::clone(&paused_flag);
         let p_dropped = Arc::clone(&dropped_frames);
+        let p_encoded = Arc::clone(&encoded_frames);
         let p_clock = Arc::clone(&clock);
         let p_err = Arc::clone(&last_error);
         let p_target = cfg.target.clone();
@@ -364,6 +365,9 @@ impl RecordingPipeline {
                 };
 
                 let mut last_good_frame: Option<crate::capture::CapturedFrame> = None;
+                let mut sec_captured: u64 = 0;
+                let mut sec_duplicated: u64 = 0;
+                let mut last_stat_log = std::time::Instant::now();
 
                 while !p_stop.load(Ordering::Relaxed) {
                     if let Some(t) = timer {
@@ -393,6 +397,23 @@ impl RecordingPipeline {
                             first_frame_logged = true;
                         }
                         last_good_frame = Some(f);
+                        sec_captured += 1;
+                    } else if last_good_frame.is_some() {
+                        sec_duplicated += 1;
+                    }
+
+                    if last_stat_log.elapsed() >= Duration::from_secs(1) {
+                        tracing::info!(
+                            "Telemetry (1s): captured={}, duplicated={}, encoded_total={}, dropped_total={}, frame_q={}",
+                            sec_captured,
+                            sec_duplicated,
+                            p_encoded.load(Ordering::Relaxed),
+                            p_dropped.load(Ordering::Relaxed),
+                            frame_tx.len()
+                        );
+                        sec_captured = 0;
+                        sec_duplicated = 0;
+                        last_stat_log = std::time::Instant::now();
                     }
 
                     let Some(ref src_frame) = last_good_frame else {
@@ -441,12 +462,14 @@ impl RecordingPipeline {
                     let crop_h = (crop_rect.bottom - crop_rect.top).max(2) as u32;
                     let (src_rect, dst_rect) = match p_follow_mode {
                         FollowMode::FollowWindowDimensions => {
-                            if crop_w <= out_w
+                            if crop_w >= disp_w && crop_h >= disp_h {
+                                // 1:1 physical pixel crop to 16px-aligned canvas: ZERO black bars, ZERO resampling
+                                compute_1to1_pad_rects(crop_rect, out_w, out_h)
+                            } else if crop_w <= out_w
                                 && crop_h <= out_h
                                 && crop_w >= disp_w.saturating_sub(15)
                                 && crop_h >= disp_h.saturating_sub(15)
                             {
-                                // 1:1 physical pixel mapping (never resample!)
                                 compute_1to1_pad_rects(crop_rect, out_w, out_h)
                             } else {
                                 let allow_upscale =

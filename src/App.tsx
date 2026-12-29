@@ -538,8 +538,11 @@ export default function App() {
                 <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                   <h3 className="text-sm font-semibold">Audio</h3>
                   <div className="space-y-2 text-xs">
-                    <label className="flex items-center justify-between gap-2">
-                      <span>Target app audio (process loopback)</span>
+                    <label
+                      className="flex items-center justify-between gap-2"
+                      title="Captures the whole app's process tree (so other windows/tabs of the same app are heard too)"
+                    >
+                      <span>Only this app&apos;s sound (whole app)</span>
                       <div className="flex items-center gap-2">
                         <div className="h-2 w-16 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
                           <div
