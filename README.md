@@ -1,7 +1,8 @@
 <div align="center">
   <img src="public/recbird-icon.png" alt="Recbird" width="96" height="96" />
   <h1>Recbird</h1>
-  <p><strong>Fast, crash-safe, hardware-accelerated Windows window &amp; screen recorder.</strong></p>
+  <p><strong>Ultra-lightweight, blazing-fast, crash-safe Windows window &amp; screen recorder.</strong></p>
+  <p><em>Native Rust + Tauri v2 · Zero Electron bloat · GPU-resident D3D11 capture</em></p>
 
   <p>
     <a href="https://github.com/Tijil-Das/Recbird/releases/latest/download/Recbird-setup.exe"><strong>Download Windows Installer (.exe)</strong></a>
@@ -13,6 +14,28 @@
 </div>
 
 ---
+
+## Cover It. It Keeps Recording.
+
+Most screen recorders capture whatever is on top of your screen. **Recbird locks onto the window you choose** using Windows Graphics Capture (WGC) — so you can drag other apps, browsers, or notes right over it while your recording stays 100% clean.
+
+```mermaid
+flowchart LR
+    subgraph Desktop["Your Desktop (Covered)"]
+        direction TB
+        Top["🗂️ Other App / Browser<br/><i>Sitting on top, blocking your view</i>"]
+        Target["🎬 Target Window<br/><i>Covered underneath</i>"]
+        Top -.->|"covers"| Target
+    end
+
+    Target -->|"WGC + D3D11<br/>Direct GPU Capture"| Output["✅ Recbird Output<br/><b>Clean, unobstructed video</b>"]
+```
+
+## Lightweight & Fast
+
+- **Tiny Footprint, Native Speed**: Built with **Rust** and **Tauri v2** — no heavy Electron runtime, instant launch, and minimal RAM/CPU usage.
+- **Zero-Copy GPU Pipeline**: Frames stay on the GPU from Windows Graphics Capture (D3D11) straight into hardware encoding (`H.264`, `HEVC`, `AV1`) via Intel Quick Sync / Media Foundation.
+- **Stay in Flow**: Work freely on top of your recorded window without Alt-Tabbing or ruining takes.
 
 ## Features
 
