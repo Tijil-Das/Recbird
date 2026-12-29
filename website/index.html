@@ -1,198 +1,1031 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-mode="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Recbird — Window recorder for Windows</title>
+<meta name="claude:search" content="A product website for Recbird, a Windows app that records one chosen window even while other windows cover it. Visitors can drag windows over a live demo and try framing, sound, pause and file options. It has a flat dark design with bright accents and a light mode, quality presets, shortcuts, common questions and a download section.">
+<meta name="description" content="Recbird records the one Windows window you choose, even while you work on top of it.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" type="image/png" href="./recbird-icon.png">
-<meta name="claude:search" content="A product website for Recbird, a Windows app that records one chosen window even while other windows cover it. It has a feature overview, how it works, quality presets, shortcuts, common questions and a download section, in a flat light and dark design.">
 <style>
-:root{color-scheme:dark;--bg:#111113;--surface:#19191c;--raised:#222226;--border:#323238;--text:#f4f4f5;--muted:#a9a9b2;--accent:#8ab4ff;--rec:#d6284a;--onbtn:#fff}
+/* Layout: a playable desktop as the hero, then working mini-demos for each feature.
+   Palette: kingfisher blue and orange, with sun and mint. Red means "recording" only. */
+@font-face{font-family:"Bricolage";src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/bricolage-grotesque@5.2.8/files/bricolage-grotesque-latin-opsz-normal.woff2) format("woff2");font-weight:200 800;font-display:swap}
+@font-face{font-family:"Instrument";src:url(https://cdn.jsdelivr.net/npm/@fontsource-variable/instrument-sans@5.2.8/files/instrument-sans-latin-wght-normal.woff2) format("woff2");font-weight:400 700;font-display:swap}
+
+:root{
+  color-scheme:dark;
+  --paper:#0b0d18; --tint:#141728; --ink:#f3f4ff; --soft:#a8aece; --line:#2a2f4b;
+  --blue:#2a44df; --sky:#cbd8ff; --mint-text:#45d9a4;
+  --orange:#ff8038; --sun:#ffd03a; --mint:#45d9a4; --rec:#dc1f40; --rec-edge:#9c0f2a;
+  --night:#101534;           /* text on bright blocks */
+  --hero:#0b0d18; --hero-soft:#a8aece; --hero-seg:#141728; --hero-line:#2a2f4b;
+  --wall:#1d2a78; --wall-a:#26368f; --wall-b:#3045ad; --wall-c:#2a3b99;
+  --win:#181b2e; --win-ink:#f3f4ff; --win-line:#565d86; --bubble:#272c47; --grid:#2e3352;
+  --frame:#ff5672; --desk-edge:#05060c; --key:#232842; --key-edge:#04050a;
+  --display:"Bricolage","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+  --body:"Instrument","Segoe UI Variable","Segoe UI",system-ui,sans-serif;
+  --r:14px;
+}
+:root[data-mode="light"]{
+  color-scheme:light;
+  --paper:#ffffff; --tint:#eef2fd; --ink:#101534; --soft:#4a5278; --line:#d6dcf2; --mint-text:#0d8a61;
+  --hero:#2a44df; --hero-soft:#d6ddff; --hero-seg:#1b2c9b; --hero-line:#1b2c9b;
+  --wall:#aebfff; --wall-a:#c4d0ff; --wall-b:#8099fb; --wall-c:#97acff;
+  --win:#ffffff; --win-ink:#101534; --win-line:#101534; --bubble:#eef2fd; --grid:#d6dcf2;
+  --frame:#dc1f40; --desk-edge:#1b2c9b; --key:#ffffff; --key-edge:#101534;
+}
 *{box-sizing:border-box;margin:0;padding:0}
-html{scroll-behavior:smooth;scroll-padding-top:72px}
-body{background:var(--bg);color:var(--text);font:16px/1.6 "Segoe UI Variable","Segoe UI",system-ui,sans-serif}
-.wrap{width:100%;max-width:1040px;margin-inline:auto;padding:0 24px;text-align:center}
+html{scroll-behavior:smooth;scroll-padding-top:80px}
+body{background:var(--paper);color:var(--ink);font:400 17px/1.6 var(--body);overflow-x:hidden}
+.wrap{width:100%;max-width:1200px;margin-inline:auto;padding-inline:24px}
 a{color:inherit}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-h1{font-size:clamp(32px,5.5vw,52px);line-height:1.12;font-weight:600;letter-spacing:-.02em}
-h2{font-size:clamp(28px,4vw,38px);letter-spacing:-.015em;line-height:1.25;font-weight:600;margin-bottom:8px}
-h3{font-size:17px;font-weight:600;margin-bottom:4px}
-.muted{color:var(--muted)}
-section{padding:96px 0;border-top:1px solid var(--border)}
-.btn{display:inline-block;padding:11px 20px;border-radius:4px;border:1px solid var(--border);background:var(--surface);font:600 15px/1.3 inherit;font-family:inherit;text-decoration:none;cursor:pointer;color:var(--text)}
-.btn.primary{background:var(--rec);border-color:var(--rec);color:var(--onbtn)}
-.btn:hover{filter:brightness(.94)}
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--orange);outline-offset:3px}
+h1,h2,h3{font-family:var(--display);font-optical-sizing:auto;text-wrap:balance}
+h2{font-size:clamp(34px,5vw,56px);line-height:1.04;font-weight:750;letter-spacing:-.025em}
+h3{font-size:25px;line-height:1.15;font-weight:700;letter-spacing:-.01em}
+p{text-wrap:pretty}
+section{padding-block:104px}
+.head{max-width:640px;margin-bottom:44px}
+.head p{margin-top:12px;color:var(--soft);font-size:18px}
+
+/* Buttons: solid keycaps that press down */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:10px 22px;border:0;border-radius:10px;background:var(--tint);color:var(--ink);font-weight:650;text-decoration:none;box-shadow:0 4px 0 var(--line);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translateY(-1px);box-shadow:0 5px 0 var(--line)}
+.btn:active{transform:translateY(4px);box-shadow:0 0 0 var(--line)}
+.btn.sun{background:var(--sun);color:var(--night);box-shadow:0 4px 0 #c2940a}
+.btn.ghost{background:transparent;color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+.btn.ghost:hover{background:rgba(255,255,255,.12)}
+.btn.night{background:var(--night);color:#fff;box-shadow:0 5px 0 rgba(16,21,52,.35)}
+.btn svg{flex:none}
+
+/* Segmented choice */
+.seg{display:inline-flex;flex-wrap:wrap;gap:4px;padding:4px;border-radius:11px;background:var(--paper);border:1px solid var(--line)}
+.seg button{border:0;background:transparent;border-radius:8px;padding:7px 13px;font-size:14px;font-weight:600;color:var(--ink);min-height:36px}
+.seg button:hover{background:var(--tint)}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+
+/* Header */
+header{position:sticky;top:0;z-index:50;background:var(--paper);border-bottom:1px solid var(--line)}
+header .wrap{display:flex;align-items:center;gap:28px;height:68px}
+.brand{display:flex;align-items:center;gap:10px;font:750 23px/1 var(--display);letter-spacing:-.02em;text-decoration:none}
+.brand img,.brand svg{width:34px;height:34px}
+nav{display:flex;gap:26px;margin-inline:auto;font-size:15px;font-weight:550}
+nav a{text-decoration:none;color:var(--soft);padding-block:6px;border-bottom:2px solid transparent}
+nav a:hover{color:var(--ink)}
+nav a[aria-current="true"]{color:var(--ink);border-color:var(--orange)}
+.tools{display:flex;gap:10px;align-items:center}
+.icon-btn{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;border:1px solid var(--line);background:transparent}
+.icon-btn .moon,:root[data-mode="dark"] .icon-btn .sunny{display:block}
+.icon-btn .sunny,:root[data-mode="dark"] .icon-btn .moon{display:none}
+header .btn{min-height:40px;padding:6px 16px;font-size:15px;box-shadow:0 3px 0 #c2940a}
+@media(max-width:860px){nav{display:none}.tools{margin-left:auto}}
+
+/* Hero */
+.hero{background:var(--hero);color:#fff;padding-block:44px 72px}
+.hero-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:20px 40px}
+h1{flex-basis:100%;font-size:clamp(44px,6.6vw,84px);line-height:.98;font-weight:800;letter-spacing:-.038em}
+h1 span{display:inline-block}
+@media(max-width:1180px){h1 span{display:block}}
+.lead{font-size:20px;line-height:1.5;max-width:520px}
+.actions{display:flex;flex-wrap:wrap;gap:14px}
+.req{font-size:14px;margin-top:14px;color:var(--hero-soft)}
+
+.demo{display:grid;align-items:stretch;grid-template-columns:minmax(0,2.25fr) minmax(0,1fr);gap:20px;margin-top:36px;align-items:stretch}
+.desk{position:relative;width:100%;aspect-ratio:16/10.4;container-type:inline-size;overflow:hidden;border-radius:var(--r);background:var(--wall);color:var(--win-ink);user-select:none;box-shadow:0 8px 0 var(--desk-edge)}
+.wall{position:absolute;inset:0;width:100%;height:100%}
+.win{position:absolute;display:flex;flex-direction:column;background:var(--win);border:1.5px solid var(--win-line);border-radius:1.2cqw;overflow:hidden;box-shadow:.7cqw .9cqw 0 rgba(3,4,12,.28);cursor:grab;font-size:clamp(9px,1.55cqw,13px)}
+.win:active{cursor:grabbing}
+.win.ease{transition:left .7s cubic-bezier(.3,.7,.2,1),top .7s cubic-bezier(.3,.7,.2,1),width .7s,height .7s}
+.title{display:flex;align-items:center;gap:.6em;padding:.45em .5em .45em .9em;border-bottom:1.5px solid var(--win-line);font-weight:700;white-space:nowrap;touch-action:none;background:var(--win)}
+.title span{overflow:hidden;text-overflow:ellipsis}
+.title .ctl{margin-left:auto;display:flex;gap:.2em}
+.ctl i,.ctl button{width:2em;height:1.6em;display:grid;place-items:center;border:0;background:transparent;border-radius:4px;font-style:normal;color:inherit;line-height:1}
+.ctl button:hover{background:var(--sun);color:var(--night)}
+.win .body{flex:1;min-height:0;position:relative}
+.win canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:left top}
+#w-target{transition:transform .35s ease-in,opacity .35s}
+#w-target.ease{transition:left .7s,top .7s,width .7s,height .7s,transform .35s,opacity .35s}
+#w-target.min{transform:translateY(90%) scale(.12);opacity:0;pointer-events:none}
+#w-chat .title{background:var(--mint);color:var(--night)}
+#w-sheet .title{background:var(--sun);color:var(--night)}
+.chat{padding:.9em;display:flex;flex-direction:column;gap:.7em}
+.msg{display:flex;gap:.6em;align-items:flex-start}
+.msg b{width:2em;height:2em;border-radius:50%;flex:none;background:var(--orange)}
+.msg p{background:var(--bubble);border-radius:.3em .9em .9em .9em;padding:.35em .8em;line-height:1.35}
+.msg:nth-child(2) b{background:var(--blue)}
+.msg:nth-child(3) b{background:var(--mint)}
+.sheet{height:100%;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:100% 2em,25% 100%;position:relative}
+.sheet i{position:absolute;height:.7em;border-radius:2px;background:#7b86b5}
+.frame{position:absolute;border:2.5px dashed var(--frame);border-radius:1.6cqw;pointer-events:none;z-index:20;margin:-.8cqw 0 0 -.8cqw;padding:.8cqw}
+.frame.ease{transition:left .7s cubic-bezier(.3,.7,.2,1),top .7s cubic-bezier(.3,.7,.2,1),width .7s,height .7s}
+.frame.off{display:none}
+.recbar{position:absolute;left:50%;bottom:11.5%;transform:translateX(-50%);z-index:30;display:flex;align-items:center;gap:1.2cqw;padding:.55cqw .65cqw .55cqw 1.4cqw;border-radius:99px;background:#080a14;color:#fff;border:1px solid #3a4066;font-weight:650;font-size:clamp(10px,1.6cqw,14px);white-space:nowrap;font-variant-numeric:tabular-nums}
+.recbar[hidden]{display:none}
+.recbar button{width:2.3em;height:2.3em;border-radius:50%;border:0;background:#fff;color:var(--night);display:grid;place-items:center}
+.recbar .size{opacity:.7;font-weight:500}
+.dot{width:.85em;height:.85em;border-radius:50%;background:#ff3b5c;flex:none;animation:blink 1.4s steps(2,start) infinite}
+[data-rec="paused"] .dot{background:var(--sun);animation:none}
+[data-rec="stopped"] .dot{background:#8a91b8;animation:none;border-radius:2px}
+@keyframes blink{to{opacity:.25}}
+.taskbar{position:absolute;inset:auto 0 0 0;height:8.5%;z-index:25;display:flex;align-items:center;justify-content:center;gap:1.3cqw;background:var(--win);border-top:1.5px solid var(--win-line);font-size:clamp(9px,1.45cqw,12px);font-weight:600}
+.taskbar i{width:2.8cqw;height:2.8cqw;border-radius:.6cqw;background:var(--blue)}
+.taskbar i:nth-of-type(2){background:var(--mint)}
+.taskbar i:nth-of-type(3){background:var(--sun)}
+.tray{position:absolute;right:1.6cqw;display:flex;align-items:center;gap:1cqw}
+.tray .dot{width:1.6cqw;height:1.6cqw}
+
+.monitor{display:flex;flex-direction:column;background:var(--night);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:0 8px 0 var(--desk-edge);min-width:0}
+.mon-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px}
+.mon-head h2{font:700 19px/1.2 var(--display);letter-spacing:0}
+.badge{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums}
+.screen{position:relative;aspect-ratio:96/63;border-radius:8px;overflow:hidden;background:#000}
+.screen canvas{display:block;width:100%;height:100%}
+.veil{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:14px;background:rgba(16,21,52,.86);font-weight:650;font-size:14px;line-height:1.45}
+.veil[hidden]{display:none}
+#strip{display:block;width:100%;height:auto;margin-top:12px}
+.strip-note{font-size:12.5px;color:#b9c0e8;margin-top:6px}
+.status{margin-top:auto;padding-top:10px;font-size:14.5px;line-height:1.4;min-height:52px}
+
+.controls{display:flex;flex-wrap:wrap;gap:12px 22px;align-items:center;margin-top:28px}
+.controls .seg{background:var(--hero-seg);border-color:var(--hero-line)}
+.controls .seg button{color:#fff}
+.controls .seg button:hover{background:rgba(255,255,255,.14)}
+.controls .seg button[aria-pressed="true"]{background:#fff;color:var(--night)}
+.controls .btn{min-height:42px;padding:6px 18px;font-size:15px}
+.switch{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;cursor:pointer}
+.switch input{appearance:none;width:44px;height:26px;border-radius:99px;background:var(--hero-line);position:relative;cursor:pointer;flex:none}
+.switch input::after{content:"";position:absolute;width:20px;height:20px;border-radius:50%;background:#fff;top:3px;left:3px;transition:left .18s}
+.switch input:checked{background:var(--mint)}
+.switch input:checked::after{left:21px}
+.fine{font-size:13px;color:var(--hero-soft);margin-top:16px}
+
+@media(max-width:980px){
+  .demo{grid-template-columns:1fr}
+  .status{min-height:0}
+}
+@media(max-width:560px){
+  .wrap{padding-inline:16px}
+  .brand{font-size:20px}
+  header .wrap{gap:12px}
+  section{padding-block:72px}
+  .desk{aspect-ratio:4/3.5}
+  .recbar .size{display:none}
+  .filebox{gap:14px;padding:16px}
+  .filebox strong{font-size:16px}
+}
+
+/* Feature bento */
+.bento{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:20px}
+.card{border-radius:var(--r);padding:30px;display:flex;flex-direction:column;gap:18px;background:var(--tint);border:1px solid var(--line);min-width:0}
+.card > div:first-child p{margin-top:8px;max-width:46ch;line-height:1.5;color:var(--soft)}
+.s2{grid-column:span 2}.s3{grid-column:span 3}.s4{grid-column:span 4}
+.row{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:center;justify-content:space-between;margin-top:auto}
+
+.follow{position:relative;height:230px;border-radius:10px;background:var(--orange)}
+.fwin{position:absolute;top:13%;background:#fff;border:1.5px solid var(--night);border-radius:8px;overflow:hidden;color:var(--night)}
+.fwin b{display:block;padding:5px 10px;border-bottom:1.5px solid var(--night);font-size:12px;white-space:nowrap}
+.fwin i{display:block;height:9px;margin:12px 12px 0;border-radius:3px;background:var(--sky);background:#cbd8ff}
+.fwin i:nth-of-type(2){width:55%;background:var(--mint)}
+.fwin i:nth-of-type(3){width:72%}
+.fwin i:nth-of-type(4){width:40%;background:var(--sun)}
+.fwin i:nth-of-type(5){width:64%}
+.fframe{position:absolute;border:3px dashed var(--rec);border-radius:10px;pointer-events:none}
+.fframe span{position:absolute;right:-3px;bottom:-3px;background:var(--rec);color:#fff;font-size:11px;font-weight:700;padding:2px 8px;border-radius:8px 0 8px 0;white-space:nowrap;transition:none}
+.follow *{transition:left .25s,top .25s,width .25s,height .25s}
+.range{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:650}
+input[type=range]{width:160px;accent-color:var(--orange);height:28px}
+
+.sources{display:flex;flex-direction:column;gap:8px}
+.src{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:10px;border:1.5px dashed var(--line);color:var(--soft);font-size:14px;font-weight:600}
+.src.on{border:1.5px solid var(--mint-text);color:var(--ink)}
+.eq{display:flex;gap:3px;align-items:flex-end;height:20px}
+.eq i{width:4px;height:4px;background:currentColor;border-radius:2px}
+.src.on .eq i{background:var(--mint-text);animation:eq .9s ease-in-out infinite alternate}
+.eq i:nth-child(2){animation-delay:-.5s!important}
+.eq i:nth-child(3){animation-delay:-.2s!important}
+.eq i:nth-child(4){animation-delay:-.7s!important}
+.eq i:nth-child(5){animation-delay:-.35s!important}
+@keyframes eq{to{height:20px}}
+
+.tiny{position:relative;height:130px;border-radius:10px;background:var(--sun);color:var(--night);overflow:hidden}
+.tiny .tb{position:absolute;inset:auto 0 0 0;height:30px;background:#fff;border-top:1.5px solid var(--night);display:flex;justify-content:flex-end;align-items:center;gap:8px;padding-inline:10px;font-size:12px;font-weight:700}
+.tiny .tb em{width:11px;height:11px;border-radius:50%;background:var(--rec)}
+.tiny .fl{position:absolute;left:50%;top:30px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;background:var(--night);color:#fff;border-radius:99px;padding:8px 14px;font-size:12px;font-weight:700;white-space:nowrap;transition:opacity .25s,transform .25s;font-variant-numeric:tabular-nums}
+.tiny .fl .dot{width:9px;height:9px}
+.tiny.silent .fl{opacity:0;transform:translate(-50%,60px)}
+
+.tl-label{font-size:13px;font-weight:650;color:var(--soft);margin-bottom:6px}
+.tl{display:flex;height:44px}
+.tl i{display:block;border-radius:8px;background:var(--blue);transition:flex-grow .5s,margin .5s,border-radius .5s}
+.tl i.gap{background:repeating-linear-gradient(-45deg,transparent 0 6px,var(--line) 6px 10px);border-radius:0;flex:0 0 11%}
+.out-tl i{flex-basis:0;min-width:0;color:#fff;font:700 13px/44px var(--body);font-style:normal;text-align:center;white-space:nowrap;overflow:hidden;background:var(--rec)}
+.out-tl.joined i{border-radius:0;margin:0}
+.out-tl.joined i:first-child{border-radius:8px 0 0 8px}
+.out-tl.joined i:last-child{border-radius:0 8px 8px 0}
+.out-tl:not(.joined) i + i{margin-left:12px}
+
+.flow{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.flow figure{background:var(--mint);border-radius:10px;padding:8px 8px 10px;text-align:center}
+.flow svg{display:block;width:100%;height:auto}
+.flow figcaption{font-size:12.5px;font-weight:700;line-height:1.3;margin-top:6px;color:var(--night)}
+
+.filebox{display:flex;align-items:center;gap:20px;margin-block:auto;background:var(--blue);color:#fff;border-radius:10px;padding:24px}
+.file{width:92px;height:112px;flex:none;position:relative;background:#fff;color:var(--night);border-radius:10px 30px 10px 10px;display:flex;align-items:flex-end;justify-content:center;padding-bottom:14px;font:800 24px/1 var(--display)}
+.file::before{content:"";position:absolute;top:26px;left:50%;margin-left:-13px;border-left:28px solid var(--rec);border-block:17px solid transparent}
+.filebox strong{display:block;font-size:19px;overflow-wrap:anywhere}
+.filebox span{color:#d6ddff;font-size:15px}
+
+@media(max-width:980px){.s2,.s3{grid-column:span 3}.s4{grid-column:span 6}}
+@media(max-width:700px){.s2,.s3,.s4{grid-column:span 6}.card{padding:22px}.flow{gap:6px}.flow figure{padding:5px}.flow figcaption{font-size:11.5px}}
+
+/* How it works */
+#how{background:var(--tint)}
+ol.steps{list-style:none;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;counter-reset:s}
+.steps li{counter-increment:s;display:flex;flex-direction:column;position:relative}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:54px;height:54px;border-radius:50%;background:var(--ink);color:var(--paper);font:800 25px/1 var(--display);margin-bottom:20px;position:relative;z-index:1}
+.steps li:not(:last-child)::after{content:"";position:absolute;top:26px;left:66px;right:-8px;border-top:3px dashed var(--line)}
+.steps p{color:var(--soft);margin-top:6px;margin-bottom:18px}
+.panel{margin-top:auto;background:var(--paper);border:1px solid var(--line);border-radius:var(--r);padding:14px;height:200px}
+.picker{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;height:100%;align-content:center}
+.picker button{background:transparent;border:2px solid transparent;border-radius:10px;padding:5px;font-size:12.5px;font-weight:650;min-width:0}
+.picker button:hover{background:var(--tint)}
+.picker button[aria-pressed="true"]{border-color:var(--rec)}
+.picker canvas{display:block;width:100%;height:auto;border-radius:5px;margin-bottom:6px;border:1px solid var(--line)}
+dl.set{display:flex;flex-direction:column;justify-content:center;height:100%}
+.set div{display:flex;justify-content:space-between;gap:12px;padding:8px 4px;border-bottom:1px solid var(--line);font-size:15px}
+.set div:last-child{border:0}
+.set dt{color:var(--soft)}
+.set dd{font-weight:700;text-align:right}
+.big{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}
+.rec-btn{width:100px;height:100px;border-radius:50%;border:5px solid var(--ink);background:transparent;display:grid;place-items:center}
+.rec-btn i{width:70px;height:70px;border-radius:50%;background:var(--rec);transition:width .2s,height .2s,border-radius .2s}
+.rec-btn:hover i{width:74px;height:74px}
+.rec-btn[aria-pressed="true"] i{width:42px;height:42px;border-radius:8px}
+.big output{font-weight:700;font-variant-numeric:tabular-nums}
+@media(max-width:860px){ol.steps{grid-template-columns:1fr;gap:44px;max-width:460px;margin-inline:auto}.steps li::after{display:none}}
+
+/* Quality and shortcuts */
+.presets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.preset{text-align:left;border:2px solid var(--line);background:var(--paper);border-radius:var(--r);padding:24px;display:flex;flex-direction:column;gap:10px;transition:background .15s,border-color .15s}
+.preset:hover{border-color:var(--ink)}
+.preset strong{font:800 40px/1 var(--display);letter-spacing:-.02em}
+.preset .for{font-size:16px;line-height:1.45;min-height:46px}
+.preset[aria-pressed="true"]{background:var(--sun);border-color:var(--sun);color:var(--night)}
+.meter{display:flex;gap:4px;align-items:center;font-size:12.5px;font-weight:650;margin-top:auto;flex-wrap:wrap}
+.meter i{width:26px;height:8px;border-radius:2px;background:currentColor;opacity:.18}
+.meter i.f{opacity:1}
+.meter span{margin-left:6px}
+.keys-head{margin:80px 0 22px}
+.keys-head p{color:var(--soft);margin-top:6px}
+.shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.sc{border:0;background:var(--tint);border-radius:var(--r);padding:22px;display:flex;flex-direction:column;gap:16px;align-items:flex-start;font-weight:650;text-align:left}
+.keys{display:flex;gap:8px}
+kbd{display:grid;place-items:center;min-width:52px;height:52px;padding-inline:12px;border-radius:10px;background:var(--key);border:1.5px solid var(--win-line);box-shadow:0 5px 0 var(--key-edge);font:700 16px/1 var(--body);transition:transform .08s,box-shadow .08s,background .08s}
+.sc:active kbd,.sc.hit kbd{transform:translateY(5px);box-shadow:0 0 0 var(--key-edge);background:var(--sun);color:var(--night)}
+@media(max-width:860px){.presets,.shortcuts{grid-template-columns:1fr}.preset .for{min-height:0}}
+
+/* Questions */
+#faq{border-top:1px solid var(--line)}
+.faq-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.7fr);gap:48px;align-items:start}
+.faq-grid .head{margin:0;position:sticky;top:110px}
+details{border-bottom:2px solid var(--line)}
+summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:16px;padding:22px 0;font:700 21px/1.3 var(--display)}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:50%;background:var(--tint);font:600 22px/1 var(--body);transition:transform .2s,background .2s}
+details[open] summary::after{transform:rotate(45deg);background:var(--sun);color:var(--night)}
+details p{padding-bottom:22px;color:var(--soft);max-width:60ch}
+@media(max-width:860px){.faq-grid{grid-template-columns:1fr;gap:20px}.faq-grid .head{position:static}}
+
+/* Download */
+.dl{background:var(--blue);color:#fff;padding-block:96px}
+.dl .wrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;align-items:center}
+.dl h2{font-size:clamp(46px,8vw,100px);line-height:.95;font-weight:800;letter-spacing:-.04em}
+.dl p{margin:22px 0 28px;font-size:19px;max-width:44ch}
+#note{margin-top:18px;min-height:27px;font-weight:650}
+.dl .bird{width:100%;max-width:340px;justify-self:end}
+@media(max-width:760px){.dl .wrap{grid-template-columns:1fr}.dl .bird{justify-self:center;max-width:220px}}
+footer{background:#06070e;color:#a8aece;font-size:14px;padding-block:30px}
+footer .wrap{display:flex;flex-wrap:wrap;gap:14px 28px;justify-content:space-between}
+footer a{text-decoration:none;margin-right:20px}
+footer a:hover{color:#fff;text-decoration:underline}
+
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
-<body>
+<body data-rec="rec">
 
-<style>
-header{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--border);z-index:5}
-header .wrap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;height:64px}
-.brand{justify-self:start}header .btn{justify-self:end;grid-column:3}
-.brand{display:flex;align-items:center;gap:10px;font-weight:600;text-decoration:none}
-.dot{width:12px;height:12px;border-radius:50%;background:var(--rec)}
-nav{grid-column:2;display:flex;gap:24px;font-size:14px}
-nav a{text-decoration:none;color:var(--muted)}
-nav a:hover{color:var(--text)}
-header .btn{padding:7px 14px;font-size:14px}
-@media (max-width:720px){nav{display:none}}
-</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="bird" viewBox="0 0 40 36">
+    <circle cx="16" cy="18" r="15" fill="#2a44df"/>
+    <path d="M2.2 24C9 25.5 20 24 30.6 19.6A15 15 0 0 1 2.2 24Z" fill="#ff8038"/>
+    <path d="M27 9.5 40 17 28.5 21.5Z" style="fill:var(--ink)"/>
+    <circle cx="20" cy="13.5" r="5" fill="#fff"/>
+    <circle cx="21" cy="13.5" r="2.7" fill="#dc1f40"/>
+  </symbol>
+</svg>
+
 <header><div class="wrap">
-  <a class="brand" href="#top"><span class="dot"></span>Recbird</a>
-  <nav><a href="#features">Features</a><a href="#how">How it works</a><a href="#quality">Quality</a><a href="#faq">Questions</a></nav>
-  <a class="btn" href="#download">Download</a>
+  <a class="brand" href="#top"><svg id="mark" aria-hidden="true"><use href="#bird"/></svg>Recbird</a>
+  <nav aria-label="Main"><a href="#features">Features</a><a href="#how">How it works</a><a href="#quality">Quality</a><a href="#faq">Questions</a></nav>
+  <div class="tools">
+    <button class="icon-btn" id="theme" type="button" aria-label="Switch to dark mode">
+      <svg class="moon" width="19" height="19" viewBox="0 0 24 24" fill="currentColor"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4 8.5 8.5 0 1 0 20 14.5Z"/></svg>
+      <svg class="sunny" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5 19 19M19 5l-1.5 1.5M6.5 17.5 5 19"/></svg>
+    </button>
+    <a class="btn sun" href="https://github.com/Tijil-Das/Recbird/releases/latest/download/Recbird-setup.exe" download="Recbird-setup.exe">Download</a>
+  </div>
 </div></header>
 
-<style>
-.hero{padding-top:96px;padding-bottom:96px}
-h1{font-size:clamp(36px,7vw,72px);letter-spacing:-.035em}
-h1 span{color:var(--muted);display:block}
-.hero p.lead{font-size:19px;max-width:560px;margin:24px auto 32px}
-.actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
-.req{font-size:13px;margin-top:14px}
-.stage{position:relative;max-width:880px;margin:72px auto 0;aspect-ratio:16/10;background:var(--surface);border:1px solid var(--border);border-radius:8px;overflow:hidden;text-align:left;font-size:clamp(10px,1.5vw,13px)}
-.win{position:absolute;background:var(--raised);border:1px solid #45454d;border-radius:6px;overflow:hidden}
-.win b{display:block;padding:6px 10px;border-bottom:1px solid #45454d;font-weight:600}
-.lines{padding:10px}
-.lines i{display:block;height:6px;border-radius:2px;background:#4b4b55;margin-bottom:9px;animation:type 4s steps(14) infinite}
-.lines i:nth-child(2n){background:#56688c;animation-delay:.6s}
-@keyframes type{0%{width:8%}60%,100%{width:var(--w)}}
-.target{left:6%;top:12%;width:52%;height:66%}
-.cover{width:54%;height:56%;left:40%;top:26%;z-index:2;background:#27272c;transition:transform .7s ease}
-.stage.clear .cover{transform:translateX(62%)}
-.frame{position:absolute;left:calc(6% - 8px);top:calc(12% - 8px);width:calc(52% + 16px);height:calc(66% + 16px);z-index:3;pointer-events:none;border:2px dashed var(--rec)}
-.pill{position:absolute;bottom:4%;left:50%;transform:translateX(-50%);z-index:4;display:flex;gap:10px;align-items:center;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:7px 14px;white-space:nowrap;font-variant-numeric:tabular-nums}
-.out{margin:32px auto 0;max-width:360px}
-.out .lines{border:2px solid var(--rec);border-radius:6px;background:var(--raised);text-align:left;margin-top:10px;padding:14px}
-.controls{margin-top:20px}
-</style>
 <main id="top">
-<div class="wrap hero">
-  <h1>Cover it. <span>It keeps recording.</span></h1>
-  <p class="lead muted">Recbird records the one window you choose, even while you work on top of it.</p>
-  <div class="actions"><a class="btn primary" href="#download">Download for Windows</a><a class="btn" href="#how">See how it works</a></div>
-  <div class="req muted">Windows 10 version 2004 or later · 64-bit</div>
-  <div class="stage" id="stage" aria-label="Illustration: a window being recorded behind another window">
-    <div class="win target"><b>Code editor</b><div class="lines"><i style="--w:70%"></i><i style="--w:45%"></i><i style="--w:82%"></i><i style="--w:58%"></i><i style="--w:36%"></i></div></div>
-    <div class="win cover"><b>Your other work</b></div>
-    <div class="frame"></div>
-    <div class="pill"><span class="dot"></span><span id="time">00:00</span><span class="muted">Recording Code editor</span></div>
-  </div>
-  <div class="controls"><button class="btn" id="move" aria-pressed="false">Move the covering window</button></div>
-  <div class="out"><span class="muted">What your video shows (illustration)</span><div class="lines"><i style="--w:70%"></i><i style="--w:45%"></i><i style="--w:82%"></i><i style="--w:58%"></i><i style="--w:36%"></i></div></div>
-</div>
 
-<style>
-.grid{display:flex;flex-wrap:wrap;justify-content:center;gap:16px;margin-top:48px}
-.grid div{width:320px;max-width:100%;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:32px 24px}
-.grid h3::before{content:"";display:block;width:24px;height:3px;background:var(--rec);margin:0 auto 18px}
-</style>
+<div class="hero"><div class="wrap">
+  <div class="hero-top">
+    <h1><span>Cover it.</span> <span>It keeps recording.</span></h1>
+      <p class="lead">Recbird records the one window you choose, even while you work on top of it. Go on, drag the windows below.</p>
+    <div>
+      <div class="actions">
+        <a class="btn sun" href="https://github.com/Tijil-Das/Recbird/releases/latest/download/Recbird-setup.exe" download="Recbird-setup.exe"><svg width="17" height="17" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M0 2.3 6.6 1.4v6.1H0zM7.4 1.3 16 0v7.5H7.4zM0 8.4h6.6v6.2L0 13.7zM7.4 8.4H16V16l-8.6-1.3z"/></svg>Download for Windows</a>
+        <a class="btn ghost" href="#how">See how it works</a>
+      </div>
+      <p class="req">Windows 10 version 1903 or later, 64-bit · Direct .exe installer</p>
+    </div>
+  </div>
+
+  <div class="demo">
+    <div class="desk" id="desk" aria-label="Interactive illustration of a Windows desktop">
+      <svg class="wall" viewBox="0 0 160 104" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <circle cx="134" cy="92" r="52" style="fill:var(--wall-c)"/>
+        <circle cx="134" cy="92" r="32" style="fill:var(--wall-b)"/>
+        <path d="M0 0h46A46 46 0 0 1 0 46Z" style="fill:var(--wall-a)"/>
+      </svg>
+
+      <div class="win" id="w-target" data-win="target" tabindex="0" role="group" aria-label="Recorded window. Arrow keys move it.">
+        <div class="title"><span id="target-name">Design studio</span><span class="ctl"><button type="button" id="min-btn" aria-label="Minimize the recorded window">&#8211;</button><i aria-hidden="true">&#9633;</i><i aria-hidden="true">&#215;</i></span></div>
+        <div class="body"><canvas id="live" width="960" height="630"></canvas></div>
+      </div>
+
+      <div class="win" id="w-chat" data-win="chat" tabindex="0" role="group" aria-label="Team chat window. Arrow keys move it.">
+        <div class="title"><span>Team chat</span><span class="ctl" aria-hidden="true"><i>&#8211;</i><i>&#215;</i></span></div>
+        <div class="body chat">
+          <div class="msg"><b></b><p>Lunch at one?</p></div>
+          <div class="msg"><b></b><p>Can you check my draft?</p></div>
+          <div class="msg"><b></b><p>Sure, opening it now</p></div>
+        </div>
+      </div>
+
+      <div class="win" id="w-sheet" data-win="sheet" tabindex="0" role="group" aria-label="Spreadsheet window. Arrow keys move it.">
+        <div class="title"><span>Budget sheet</span><span class="ctl" aria-hidden="true"><i>&#8211;</i><i>&#215;</i></span></div>
+        <div class="body"><div class="sheet"><i style="left:6%;top:.7em;width:14%"></i><i style="left:31%;top:2.7em;width:15%"></i><i style="left:56%;top:2.7em;width:10%"></i><i style="left:6%;top:4.7em;width:17%"></i><i style="left:81%;top:4.7em;width:12%"></i><i style="left:31%;top:6.7em;width:9%"></i></div></div>
+      </div>
+
+      <div class="frame" id="frame" aria-hidden="true"></div>
+
+      <div class="recbar" id="recbar">
+        <span class="dot"></span><span data-time>00:00</span><span class="size" id="size">0.0 MB</span>
+        <button type="button" data-act="pause" aria-label="Pause"><svg width="11" height="11" viewBox="0 0 12 12" fill="currentColor"><path id="pause-ic" d="M2 1h3v10H2zM7 1h3v10H7z"/></svg></button>
+        <button type="button" data-act="rec" aria-label="Stop"><svg width="11" height="11" viewBox="0 0 12 12" fill="#dc1f40"><path id="stop-ic" d="M2 2h8v8H2z"/></svg></button>
+      </div>
+
+      <div class="taskbar" aria-hidden="true"><i></i><i></i><i></i><span class="tray"><span class="dot"></span><span id="clock-time">12:00</span></span></div>
+    </div>
+
+    <div class="monitor">
+      <div class="mon-head"><h2 id="video-title">Your video</h2><span class="badge"><span class="dot"></span><span id="badge">Rec</span> <span data-time>00:00</span></span></div>
+      <div class="screen">
+        <canvas id="video" width="960" height="630" role="img" aria-label="What the recording shows: only the chosen window"></canvas>
+        <div class="veil" id="veil" hidden></div>
+      </div>
+      <canvas id="strip" width="704" height="312" aria-hidden="true"></canvas>
+      <p class="strip-note">Frames as they land in your file</p>
+      <p class="status" id="status" role="status"></p>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Window to record">
+      <button type="button" data-scene="design" aria-pressed="true">Design studio</button>
+      <button type="button" data-scene="code" aria-pressed="false">Code editor</button>
+      <button type="button" data-scene="chart" aria-pressed="false">Report</button>
+    </div>
+    <button type="button" class="btn sun" id="bury" aria-pressed="false">Bury it</button>
+    <button type="button" class="btn ghost" id="minimize">Minimize it</button>
+    <label class="switch"><input type="checkbox" id="protect" checked>Minimize protection</label>
+  </div>
+  <p class="fine">This is an illustration. For Chrome/Edge, Recbird detects window occlusion and offers a one-click relaunch without occlusion.</p>
+</div></div>
+
 <section id="features"><div class="wrap">
-  <h2>Built for recording behind the scenes</h2>
-  <p class="muted">The controls that matter, without a studio to set up.</p>
-  <div class="grid">
-    <div><h3>Follows your window</h3><p class="muted">Move it or resize it. Track its size, or record a fixed area inside it.</p></div>
-    <div><h3>Minimize protection</h3><p class="muted">If the window is minimized, Recbird can bring it back behind your work without taking focus.</p></div>
-    <div><h3>App-only sound</h3><p class="muted">Capture the chosen app's audio, system sound or your microphone, on supported Windows versions.</p></div>
-    <div><h3>Silent or visible</h3><p class="muted">Record from the system tray, or show a small bar with time, size and controls.</p></div>
-    <div><h3>Pause your way</h3><p class="muted">Join everything into one file, or start a new file each time you resume.</p></div>
-    <div><h3>Your files, your folder</h3><p class="muted">Save as MKV or MP4 to the folder you choose.</p></div>
+  <div class="head">
+    <h2>Built for recording behind the scenes</h2>
+    <p>The controls that matter, without a studio to set up. Each one below is yours to try.</p>
+  </div>
+  <div class="bento">
+
+    <article class="card s4">
+      <div><h3>Follows your window</h3><p>Move it or resize it. Track its size, or record a fixed area inside it.</p></div>
+      <div class="follow" aria-hidden="true">
+        <div class="fwin" id="fwin"><b>Your window</b><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="fframe" id="fframe"><span>Recorded</span></div>
+      </div>
+      <div class="row">
+        <div class="seg" role="group" aria-label="Framing"><button type="button" data-frame="Track size" aria-pressed="true">Track size</button><button type="button" data-frame="Fixed area" aria-pressed="false">Fixed area</button></div>
+        <label class="range">Resize window <input type="range" id="resize" min="0" max="100" value="55"></label>
+      </div>
+    </article>
+
+    <article class="card s2">
+      <div><h3>App-only sound</h3><p>Capture the chosen app's audio, system sound or your microphone, on supported Windows versions.</p></div>
+      <div class="sources">
+        <div class="src on" data-src="app">Your chosen app<span class="eq"><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="src" data-src="other">Other apps<span class="eq"><i></i><i></i><i></i><i></i><i></i></span></div>
+        <div class="src" data-src="mic">Microphone<span class="eq"><i></i><i></i><i></i><i></i><i></i></span></div>
+      </div>
+      <div class="row"><div class="seg" role="group" aria-label="Sound to record"><button type="button" data-audio="App only" data-on="app" aria-pressed="true">App only</button><button type="button" data-audio="System sound" data-on="app other" aria-pressed="false">System</button><button type="button" data-audio="Microphone" data-on="mic" aria-pressed="false">Mic</button></div></div>
+    </article>
+
+    <article class="card s2">
+      <div><h3>Silent or visible</h3><p>Record from the system tray, or show a small bar with time, size and controls.</p></div>
+      <div class="tiny" id="tiny" aria-hidden="true">
+        <div class="fl"><span class="dot"></span><span data-time>00:00</span><span>&#10073;&#10073;</span><span>&#9632;</span></div>
+        <div class="tb"><em></em><span>Tray</span></div>
+      </div>
+      <div class="row"><div class="seg" role="group" aria-label="Recorder display"><button type="button" data-view="bar" aria-pressed="true">Small bar</button><button type="button" data-view="tray" aria-pressed="false">Tray only</button></div></div>
+    </article>
+
+    <article class="card s4">
+      <div><h3>Sequential naming &amp; stitched pauses</h3><p>Pause and resume always stitch cleanly into one file. Name recordings automatically with an equation like <code>x=x+1</code> or <code>x=x+5</code> plus optional prefix and suffix.</p></div>
+      <div>
+        <div class="tl-label">One continuous file across pauses</div>
+        <div class="tl out-tl joined" id="out-tl"><i style="flex-grow:30"></i><i style="flex-grow:24">Stitched into one file</i><i style="flex-grow:24"></i></div>
+      </div>
+      <div>
+        <div class="tl-label">Sequential output preview (<span id="seq-eq-label">x=x+1</span>)</div>
+        <div class="tl" id="seq-preview" style="gap:8px;align-items:center">
+          <span style="flex:1;padding:10px 12px;border-radius:8px;background:var(--paper);border:1px solid var(--line);font-size:13px;font-weight:650;text-align:center">Lecture 1.mkv</span>
+          <span style="flex:1;padding:10px 12px;border-radius:8px;background:var(--paper);border:1px solid var(--line);font-size:13px;font-weight:650;text-align:center">Lecture 2.mkv</span>
+          <span style="flex:1;padding:10px 12px;border-radius:8px;background:var(--paper);border:1px solid var(--line);font-size:13px;font-weight:650;text-align:center">Lecture 3.mkv</span>
+        </div>
+      </div>
+      <div class="row"><div class="seg" role="group" aria-label="Sequential equation"><button type="button" data-eq="x=x+1" aria-pressed="true">x=x+1</button><button type="button" data-eq="x=x+5" aria-pressed="false">x=x+5</button></div></div>
+    </article>
+
+    <article class="card s3">
+      <div><h3>Minimize protection</h3><p>If the window is minimized, Recbird can bring it back behind your work without taking focus.</p></div>
+      <div class="flow">
+        <figure><svg viewBox="0 0 90 60" aria-hidden="true"><rect x="22" y="12" width="46" height="30" rx="3" fill="#cbd8ff" stroke="#101534" stroke-width="1.5"/><path d="M45 18v17m-6-6 6 6 6-6" fill="none" stroke="#101534" stroke-width="2.5"/><path d="M4 53h82" stroke="#101534" stroke-width="3"/></svg><figcaption>You minimize it</figcaption></figure>
+        <figure><svg viewBox="0 0 90 60" aria-hidden="true"><rect x="14" y="8" width="46" height="32" rx="3" fill="#cbd8ff" stroke="#101534" stroke-width="1.5"/><rect x="30" y="20" width="48" height="34" rx="3" fill="#ffd03a" stroke="#101534" stroke-width="1.5"/></svg><figcaption>It returns behind your work</figcaption></figure>
+        <figure><svg viewBox="0 0 90 60" aria-hidden="true"><circle cx="45" cy="30" r="22" fill="#fff" stroke="#101534" stroke-width="3"/><circle cx="45" cy="30" r="13" fill="#dc1f40"/></svg><figcaption>Recording carries on</figcaption></figure>
+      </div>
+      <div class="row"><button type="button" class="btn sun" id="try-min">Try it on the demo</button></div>
+    </article>
+
+    <article class="card s3">
+      <div><h3>Your files, your folder</h3><p>Record crash-safe to MKV, or choose MP4 or WebM in the folder you pick.</p></div>
+      <div class="filebox">
+        <div class="file" data-ext-upper>MKV</div>
+        <div><strong>your-recording.<span data-ext style="font-size:inherit;color:inherit">mkv</span></strong><span>In the folder you choose</span></div>
+      </div>
+      <div class="row"><div class="seg" role="group" aria-label="File format"><button type="button" data-format="mkv" aria-pressed="true">MKV</button><button type="button" data-format="mp4" aria-pressed="false">MP4</button><button type="button" data-format="webm" aria-pressed="false">WebM</button></div></div>
+    </article>
   </div>
 </div></section>
 
-<style>
-ol.steps{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:32px;counter-reset:s}
-.steps li{counter-increment:s;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:24px}
-.steps li::before{content:counter(s);display:block;color:var(--accent);font-weight:600;margin-bottom:8px}
-</style>
 <section id="how"><div class="wrap">
-  <h2>Three steps</h2>
+  <div class="head"><h2>Three steps to a clean video</h2></div>
   <ol class="steps">
-    <li><h3>Pick a window</h3><p class="muted">Choose from live previews of your open apps.</p></li>
-    <li><h3>Choose your settings</h3><p class="muted">Set framing, quality, audio and where to save.</p></li>
-    <li><h3>Record</h3><p class="muted">Press Start or use a shortcut, then carry on with other work.</p></li>
+    <li><h3>Pick a window</h3><p>Choose from live previews of your open apps.</p>
+      <div class="panel"><div class="picker" role="group" aria-label="Open apps">
+        <button type="button" data-scene="design" aria-pressed="true"><canvas width="192" height="126"></canvas>Design</button>
+        <button type="button" data-scene="code" aria-pressed="false"><canvas width="192" height="126"></canvas>Code</button>
+        <button type="button" data-scene="chart" aria-pressed="false"><canvas width="192" height="126"></canvas>Report</button>
+      </div></div>
+    </li>
+    <li><h3>Choose your settings</h3><p>Set framing, quality, audio and where to save.</p>
+      <div class="panel"><dl class="set">
+        <div><dt>Framing</dt><dd id="s-frame">Track size</dd></div>
+        <div><dt>Quality</dt><dd id="s-quality">Medium</dd></div>
+        <div><dt>Audio</dt><dd id="s-audio">App only</dd></div>
+        <div><dt>Save as</dt><dd data-ext-upper>MKV</dd></div>
+      </dl></div>
+    </li>
+    <li><h3>Record</h3><p>Press Start or use a shortcut, then carry on with other work.</p>
+      <div class="panel big">
+        <button type="button" class="rec-btn" data-act="rec" id="big-rec" aria-pressed="true" aria-label="Start or stop the demo recording"><i></i></button>
+        <output id="big-label">Recording 00:00</output>
+      </div>
+    </li>
   </ol>
 </div></section>
 
-<style>
-.scroll{overflow-x:auto;margin-top:28px}
-table{width:100%;max-width:640px;margin-inline:auto;border-collapse:collapse;min-width:300px}
-th,td{width:50%;text-align:center;padding:12px 8px;border-bottom:1px solid var(--border)}
-th{font-weight:600;font-size:14px}
-kbd{font:13px/1 inherit;border:1px solid var(--border);background:var(--surface);border-radius:4px;padding:4px 7px}
-</style>
 <section id="quality"><div class="wrap">
-  <h2>Quality and shortcuts</h2>
-  <p class="muted">Hardware encoding is used where your PC supports it. Results and file size depend on your hardware and what is on screen.</p>
-  <div class="scroll"><table>
-    <tr><th>Preset</th><th>Best for</th></tr>
-    <tr><td>Low</td><td>Long sessions and small files</td></tr>
-    <tr><td>Medium</td><td>Everyday sharing</td></tr>
-    <tr><td>Best</td><td>Native window resolution for tutorials and editing</td></tr>
-  </table></div>
-  <div class="scroll"><table>
-    <tr><th>Action</th><th>Default shortcut</th></tr>
-    <tr><td>Start or stop</td><td><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>R</kbd></td></tr>
-    <tr><td>Pause or resume</td><td><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>P</kbd></td></tr>
-    <tr><td>Show or hide the bar</td><td><kbd>Ctrl</kbd> <kbd>Alt</kbd> <kbd>H</kbd></td></tr>
-  </table></div>
+  <div class="head">
+    <h2>Pick your quality</h2>
+    <p>Constant-quality presets (Low, Medium, Best) or enter a custom bitrate (kbps) with H.264, HEVC, or AV1 hardware encoding.</p>
+  </div>
+  <div class="presets" role="group" aria-label="Quality preset">
+    <button type="button" class="preset" data-quality="Low" aria-pressed="false"><strong>Low</strong><span class="for">Long sessions and small files</span><span class="meter"><i class="f"></i><i></i><i></i><span>Smallest files</span></span></button>
+    <button type="button" class="preset" data-quality="Medium" aria-pressed="true"><strong>Medium</strong><span class="for">Everyday sharing</span><span class="meter"><i class="f"></i><i class="f"></i><i></i><span>Balanced</span></span></button>
+    <button type="button" class="preset" data-quality="Best" aria-pressed="false"><strong>Best</strong><span class="for">Native window resolution for tutorials and editing</span><span class="meter"><i class="f"></i><i class="f"></i><i class="f"></i><span>Most detail</span></span></button>
+  </div>
+
+  <div class="keys-head"><h3>Shortcuts &amp; Built-in Updater</h3><p>Global shortcuts are customizable in the Shortcuts tab, and Settings → About checks GitHub Releases for updates automatically. Try the demo keys below.</p></div>
+  <div class="shortcuts">
+    <button type="button" class="sc" data-act="rec" data-key="KeyR"><span>Start or stop</span><span class="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>R</kbd></span></button>
+    <button type="button" class="sc" data-act="pause" data-key="KeyP"><span>Pause or resume</span><span class="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>P</kbd></span></button>
+    <button type="button" class="sc" data-act="bar" data-key="KeyH"><span>Show or hide the bar</span><span class="keys"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>H</kbd></span></button>
+  </div>
 </div></section>
 
-<style>
-details{max-width:680px;margin-inline:auto;border-bottom:1px solid var(--border);padding:18px 0}
-#faq h2{margin-bottom:24px}
-summary{list-style:none}summary::-webkit-details-marker{display:none}
-summary::after{content:" +";color:var(--accent)}details[open] summary::after{content:" −"}
-summary{cursor:pointer;font-weight:600}
-details p{margin-top:8px}
-</style>
-<section id="faq"><div class="wrap">
-  <h2>Common questions</h2>
-  <details><summary>Does it record a minimized window?</summary><p class="muted">A minimized window usually stops drawing. Minimize protection restores it behind your other windows, with a brief gap possible.</p></details>
-  <details><summary>Why does my browser video freeze when covered?</summary><p class="muted">Chrome and similar apps may stop drawing when fully hidden. Keep part of the window visible, or follow the in-app guidance for that browser.</p></details>
-  <details><summary>Can it record sound from just one window?</summary><p class="muted">Sound is captured per app, so other windows or tabs of the same app are heard too.</p></details>
-  <details><summary>Can every window be recorded?</summary><p class="muted">No. Protected content and apps that block capture may appear black or be unavailable.</p></details>
+<section id="faq"><div class="wrap faq-grid">
+  <div class="head"><h2>Common questions</h2><p>Including what Recbird can't do.</p></div>
+  <div>
+    <details name="faq" open><summary>Does it record a minimized window?</summary><p>A minimized window usually stops drawing. Minimize protection restores it behind your other windows, with a brief gap possible.</p></details>
+    <details name="faq"><summary>Why does my browser video freeze when covered?</summary><p>Chrome and similar Chromium browsers may pause drawing when occluded. Recbird detects this automatically and offers a one-click <strong>Relaunch with flag</strong> option to disable window occlusion.</p></details>
+    <details name="faq"><summary>Can it record sound from just one window?</summary><p>Sound is captured per app, so other windows or tabs of the same app are heard too.</p></details>
+    <details name="faq"><summary>Can every window be recorded?</summary><p>No. Protected content and apps that block capture may appear black or be unavailable.</p></details>
+  </div>
 </div></section>
 
-<style>
-.dl{text-align:center}
-.dl p{margin:8px 0 24px}
-#note{margin-top:16px;min-height:26px;font-size:14px}
-footer{border-top:1px solid var(--border);padding:28px 0;font-size:13px}
-</style>
 <section id="download" class="dl"><div class="wrap">
-  <h2>Get Recbird</h2>
-  <p class="muted">Installer for Windows 10 (2004 or later) and Windows 11.</p>
-  <a class="btn primary" id="dl" href="#download">Download for Windows</a>
-  <div id="note" class="muted" role="status"></div>
+  <div>
+    <h2>Get Recbird</h2>
+    <p>Installer for Windows 10 (1903 or later) and Windows 11. Pick a window or screen, press Start recording, and get on with your day.</p>
+    <a class="btn sun" id="dl" href="https://github.com/Tijil-Das/Recbird/releases/latest/download/Recbird-setup.exe" download="Recbird-setup.exe">Download for Windows (.exe)</a>
+    <div id="note" role="status"></div>
+  </div>
+  <svg class="bird" viewBox="0 0 200 180" aria-hidden="true">
+    <rect x="12" y="20" width="176" height="140" rx="14" fill="#0b0d18" stroke="#ff8038" stroke-width="3" stroke-dasharray="10 9"/>
+    <rect x="32" y="128" width="136" height="12" rx="6" fill="#ff8038"/>
+    <path d="M58 112 22 140l52-12Z" fill="#4d6bff"/>
+    <circle cx="94" cy="84" r="48" fill="#4d6bff"/>
+    <path d="M50.5 105c24 3 57-2 91-17a48 48 0 0 1-91 17Z" fill="#ff8038"/>
+    <path d="m130 56 50 24-42 14Z" fill="#ffd03a"/>
+    <circle cx="107" cy="69" r="16" fill="#fff"/>
+    <circle cx="111" cy="69" r="8.5" fill="#dc1f40"/>
+    <path d="M56 70c18-6 40 2 46 22-20 8-40 4-46-22Z" fill="#2a44df"/>
+  </svg>
 </div></section>
 </main>
-<footer><div class="wrap muted">© 2026 Recbird</div></footer>
+
+<footer><div class="wrap">
+  <span>&#169; 2026 Recbird</span>
+  <span><a href="#features">Features</a><a href="#faq">Questions</a><a href="https://github.com/Tijil-Das/Recbird">GitHub</a><a href="#top">Back to top</a></span>
+</div></footer>
 
 <script>
-// Paste your installer link here, e.g. a GitHub Releases asset URL ending in .exe
-const DOWNLOAD_URL = "";
-const dl = document.getElementById("dl");
-if (DOWNLOAD_URL) {
-  dl.href = DOWNLOAD_URL;
-} else {
-  dl.addEventListener("click", e => {
-    e.preventDefault();
-    document.getElementById("note").textContent = "The installer isn't published yet. Please check back soon.";
+const DOWNLOAD_URL = "https://github.com/Tijil-Das/Recbird/releases/latest/download/Recbird-setup.exe";
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* Download button */
+const dl = $("#dl");
+if (DOWNLOAD_URL) dl.href = DOWNLOAD_URL;
+else dl.addEventListener("click", e => {
+  e.preventDefault();
+  $("#note").textContent = "The installer isn't published yet. Please check back soon.";
+});
+
+/* Use recbird-icon.png in the header when the file is there */
+const icon = new Image();
+icon.alt = "";
+icon.onload = () => $("#mark").replaceWith(icon);
+icon.src = "./recbird-icon.png";
+
+/* Dark by default, light on request */
+function setMode(dark) {
+  document.documentElement.dataset.mode = dark ? "dark" : "light";
+  $("#theme").setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+}
+let saved = null;
+try { saved = localStorage.getItem("recbird-mode"); } catch {}
+setMode(saved !== "light");
+$("#theme").addEventListener("click", () => {
+  const dark = document.documentElement.dataset.mode !== "dark";
+  setMode(dark);
+  try { localStorage.setItem("recbird-mode", dark ? "dark" : "light"); } catch {}
+  if (state.rec === "rec") fillStrip();
+  paint(); paintThumbs();
+});
+
+$("#clock-time").textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+
+/* ---------- Demo state ---------- */
+const state = { rec: "rec", time: 0, file: 1, min: false, gap: false, scene: "design", format: "mkv", split: false, view: "bar" };
+const names = { design: "Design studio", code: "Code editor", chart: "Weekly report" };
+
+/* ---------- Scenes drawn on canvas, 640 x 420 ---------- */
+function box(c, x, y, w, h, fill, r = 0) {
+  c.fillStyle = fill; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill();
+}
+function disc(c, x, y, r, fill) {
+  c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
+}
+function shape(c, pts, fill) {
+  c.fillStyle = fill; c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.fill();
+}
+const colours = () => document.documentElement.dataset.mode === "light"
+  ? { sky: "#cfe6ff", cloud: "#ffffff", hill: "#45d9a4", hill2: "#22b886", bird: "#2a44df", beak: "#101534", rail: "#101534", panel: "#ffffff", muted: "#d6dcf2", ink: "#101534", soft: "#4a5278", grid: "#e3e8f8" }
+  : { sky: "#1b2251", cloud: "#39437d", hill: "#2bb589", hill2: "#1e8e6c", bird: "#4d6bff", beak: "#e9ecff", rail: "#090b16", panel: "#181b2e", muted: "#343a5e", ink: "#f3f4ff", soft: "#a8aece", grid: "#2a2f4b" };
+const scenes = {
+  design(c, t) {
+    const k = colours();
+    box(c, 0, 0, 640, 420, k.sky);
+    disc(c, 520, 92, 46, "#ffd03a");
+    const drift = (t * 14) % 800;
+    [[drift - 120, 70, 1], [(drift + 420) % 800 - 120, 150, .7]].forEach(([x, y, s]) => {
+      box(c, x, y, 110 * s, 26 * s, k.cloud, 13 * s); disc(c, x + 45 * s, y + 4 * s, 22 * s, k.cloud);
+    });
+    c.fillStyle = k.hill; c.beginPath(); c.moveTo(56, 320); c.quadraticCurveTo(210, 190, 390, 320); c.fill();
+    c.fillStyle = k.hill2; c.beginPath(); c.moveTo(230, 320); c.quadraticCurveTo(450, 220, 700, 320); c.fill();
+    const x = 40 + (t * 85 + 260) % 700, y = 160 + Math.sin(t * 2.2) * 28, flap = Math.sin(t * 9);
+    shape(c, [[x - 30, y], [x - 70, y - 14], [x - 62, y + 12]], k.beak);
+    disc(c, x, y, 36, k.bird);
+    c.fillStyle = "#ff8038"; c.beginPath(); c.arc(x, y, 36, .25, Math.PI - .25); c.fill();
+    shape(c, [[x + 30, y - 16], [x + 70, y - 2], [x + 32, y + 8]], k.beak);
+    disc(c, x + 12, y - 11, 11, "#fff"); disc(c, x + 15, y - 11, 6, "#dc1f40");
+    shape(c, [[x - 26, y - 4], [x + 6, y - 4], [x - 22, y - 6 - flap * 44]], "#ffd03a");
+    box(c, 0, 0, 56, 420, k.rail);
+    ["#ff8038", "#45d9a4", "#ffd03a", "#cbd8ff", "#cbd8ff"].forEach((col, i) => box(c, 16, 20 + i * 44, 24, 24, col, i === 1 ? 12 : 6));
+    box(c, 56, 320, 584, 100, k.panel);
+    for (let i = 0; i < 3; i++) {
+      box(c, 74, 338 + i * 26, 70, 12, k.muted, 4);
+      box(c, 164 + i * 60, 336 + i * 26, 210 + i * 40, 16, [k.bird, "#ff8038", "#45d9a4"][i], 5);
+    }
+    const head = 164 + (t * 70) % 450;
+    box(c, head, 326, 4, 88, "#dc1f40", 2); disc(c, head + 2, 326, 7, "#dc1f40");
+  },
+  code(c, t) {
+    box(c, 0, 0, 640, 420, "#151a35");
+    box(c, 0, 0, 130, 420, "#1f2547");
+    for (let i = 0; i < 9; i++) box(c, i % 3 ? 34 : 18, 24 + i * 30, 60 + (i * 37) % 36, 10, i === 2 ? "#ffd03a" : "#59628f", 4);
+    const cols = ["#ff8038", "#45d9a4", "#ffd03a", "#8fa4ff", "#e9ecff"];
+    const lines = [[0,3,9,6],[1,7,5],[1,4,11,4,3],[2,8,7],[2,5,4,9],[1,3],[0,2],[0,6,8,5],[1,9,4,6],[1,5,7],[2,10,3],[0,2]];
+    const total = lines.reduce((n, l) => n + l.slice(1).reduce((a, b) => a + b, 0), 0);
+    let left = Math.floor(t * 34 + total * .55) % (total + 40), cx = 200, cy = 32;
+    lines.forEach((l, i) => {
+      const y = 24 + i * 32;
+      box(c, 150, y + 2, 14, 8, "#444d7c", 3);
+      let x = 190 + l[0] * 32;
+      l.slice(1).forEach((len, j) => {
+        const n = Math.max(0, Math.min(len, left)); left -= len;
+        if (n > 0) { box(c, x, y, n * 12, 13, cols[(i + j * 2) % 5], 4); cx = x + n * 12 + 4; cy = y - 4; }
+        x += len * 12 + 12;
+      });
+    });
+    if (t % 1 < .6) box(c, cx, cy, 4, 22, "#fff");
+  },
+  chart(c, t) {
+    const k = colours();
+    box(c, 0, 0, 640, 420, k.panel);
+    c.fillStyle = k.ink; c.font = "700 30px Bricolage, 'Segoe UI', sans-serif"; c.fillText("Weekly report", 36, 56);
+    for (let i = 0; i < 4; i++) box(c, 36, 110 + i * 70, 568, 2, k.grid);
+    const pts = [];
+    ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].forEach((d, i) => {
+      const h = 120 + Math.sin(t * 1.6 + i * .9) * 70 + i * 8, x = 56 + i * 80;
+      box(c, x, 340 - h, 46, h, i % 2 ? "#ff8038" : k.bird, 7);
+      c.fillStyle = k.soft; c.font = "600 17px Instrument, 'Segoe UI', sans-serif"; c.fillText(d, x + 8, 372);
+      pts.push([x + 23, 300 - h + Math.cos(t * 2 + i) * 16]);
+    });
+    c.strokeStyle = k.ink; c.lineWidth = 4; c.lineJoin = "round"; c.beginPath();
+    pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
+    pts.forEach(([x, y]) => disc(c, x, y, 7, "#ffd03a"));
+  }
+};
+
+const source = document.createElement("canvas"); source.width = 960; source.height = 630;
+const sctx = source.getContext("2d");
+const live = $("#live").getContext("2d");
+const video = $("#video").getContext("2d");
+const strip = $("#strip"), stc = strip.getContext("2d");
+let clock = 1.4;
+
+const recordingFrames = () => state.rec === "rec" && !state.min && !state.gap;
+
+function paint() {
+  sctx.setTransform(1.5, 0, 0, 1.5, 0, 0);
+  scenes[state.scene](sctx, clock);
+  live.drawImage(source, 0, 0);
+  if (recordingFrames()) video.drawImage(source, 0, 0);
+}
+
+/* Last six captured frames, oldest first; null marks a gap */
+let frames = [];
+function drawStrip() {
+  stc.clearRect(0, 0, strip.width, strip.height);
+  frames.forEach((f, i) => {
+    const x = (i % 3) * 238, y = Math.floor(i / 3) * 158;
+    if (f) stc.drawImage(f, x, y, 228, 150);
+    else {
+      box(stc, x, y, 228, 150, "#2b3258", 6);
+      stc.fillStyle = "#ffd03a"; stc.font = "700 34px Instrument, 'Segoe UI', sans-serif"; stc.textAlign = "center";
+      stc.fillText("Gap", x + 114, y + 87); stc.textAlign = "start";
+    }
   });
 }
-const stage = document.getElementById("stage"), move = document.getElementById("move");
-move.addEventListener("click", () => {
-  const on = stage.classList.toggle("clear");
-  move.setAttribute("aria-pressed", on);
+function pushFrame(img) {
+  let copy = null;
+  if (img) {
+    copy = document.createElement("canvas"); copy.width = 228; copy.height = 150;
+    copy.getContext("2d").drawImage(img, 0, 0, 228, 150);
+  }
+  frames.push(copy);
+  if (frames.length > 6) frames.shift();
+  drawStrip();
+}
+function clearStrip() { frames = []; drawStrip(); }
+function fillStrip() {
+  frames = [];
+  for (let i = 5; i >= 0; i--) {
+    sctx.setTransform(1.5, 0, 0, 1.5, 0, 0);
+    scenes[state.scene](sctx, clock - i * .9);
+    pushFrame(source);
+  }
+}
+
+/* ---------- Windows on the desk ---------- */
+const desk = $("#desk"), frame = $("#frame");
+const home = { target: { x: .05, y: .07, w: .59, h: .68 }, chat: { x: .46, y: .43, w: .37, h: .43 }, sheet: { x: .67, y: .05, w: .29, h: .34 } };
+const pos = JSON.parse(JSON.stringify(home));
+const z = { target: 1, chat: 2, sheet: 3 };
+const els = { target: $("#w-target"), chat: $("#w-chat"), sheet: $("#w-sheet") };
+let buried = false;
+
+function place() {
+  for (const k in els) {
+    const p = pos[k], s = els[k].style;
+    s.left = p.x * 100 + "%"; s.top = p.y * 100 + "%"; s.width = p.w * 100 + "%"; s.height = p.h * 100 + "%"; s.zIndex = z[k];
+  }
+  const p = pos.target, s = frame.style;
+  s.left = p.x * 100 + "%"; s.top = p.y * 100 + "%"; s.width = `calc(${p.w * 100}% + 1.6cqw)`; s.height = `calc(${p.h * 100}% + 1.6cqw)`;
+}
+function ease(on) { [...Object.values(els), frame].forEach(e => e.classList.toggle("ease", on && !reduced)); }
+function raise(k) {
+  const order = Object.keys(z).filter(n => n !== k).sort((a, b) => z[a] - z[b]);
+  order.push(k);
+  order.forEach((n, i) => z[n] = i + 1);
+}
+function coverage() {
+  const t = pos.target; let hit = 0;
+  for (let i = 0; i < 20; i++) for (let j = 0; j < 20; j++) {
+    const x = t.x + (i + .5) / 20 * t.w, y = t.y + (j + .5) / 20 * t.h;
+    if (["chat", "sheet"].some(k => { const p = pos[k]; return z[k] > z.target && x >= p.x && x <= p.x + p.w && y >= p.y && y <= p.y + p.h; })) hit++;
+  }
+  return Math.round(hit / 4);
+}
+function clampPos(p) {
+  p.x = Math.max(-p.w * .5, Math.min(1 - p.w * .5, p.x));
+  p.y = Math.max(0, Math.min(.84, p.y));
+}
+function endBury() {
+  if (!buried) return;
+  buried = false; $("#bury").textContent = "Bury it"; $("#bury").setAttribute("aria-pressed", "false");
+}
+for (const k in els) {
+  const el = els[k];
+  el.addEventListener("pointerdown", e => {
+    if (e.target.closest("button")) return;
+    if (e.pointerType !== "mouse" && !e.target.closest(".title")) return;
+    e.preventDefault();
+    ease(false); raise(k); place(); update();
+    const rect = desk.getBoundingClientRect(), sx = e.clientX, sy = e.clientY, ox = pos[k].x, oy = pos[k].y;
+    el.setPointerCapture(e.pointerId);
+    const move = ev => {
+      pos[k].x = ox + (ev.clientX - sx) / rect.width;
+      pos[k].y = oy + (ev.clientY - sy) / rect.height;
+      clampPos(pos[k]); endBury(); place(); update();
+    };
+    const up = () => { el.removeEventListener("pointermove", move); el.removeEventListener("pointerup", up); el.removeEventListener("pointercancel", up); };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  });
+  el.addEventListener("keydown", e => {
+    const d = { ArrowLeft: [-.03, 0], ArrowRight: [.03, 0], ArrowUp: [0, -.03], ArrowDown: [0, .03] }[e.key];
+    if (!d || e.target !== el) return;
+    e.preventDefault(); ease(false); raise(k);
+    pos[k].x += d[0]; pos[k].y += d[1]; clampPos(pos[k]); endBury(); place(); update();
+  });
+}
+
+$("#bury").addEventListener("click", () => {
+  ease(true);
+  buried = !buried;
+  if (buried) {
+    const t = pos.target;
+    pos.chat = { x: t.x - .015, y: t.y - .01, w: t.w * .56, h: t.h + .05 };
+    pos.sheet = { x: t.x + t.w * .5, y: t.y - .02, w: t.w * .53, h: t.h + .05 };
+    if (z.chat < z.target) raise("chat");
+    if (z.sheet < z.target) raise("sheet");
+  } else {
+    pos.chat = { ...home.chat }; pos.sheet = { ...home.sheet };
+  }
+  $("#bury").textContent = buried ? "Uncover" : "Bury it";
+  $("#bury").setAttribute("aria-pressed", String(buried));
+  place(); update();
 });
-let t = 0;
-setInterval(() => {
-  t++;
-  document.getElementById("time").textContent = [Math.floor(t/60), t%60].map(n => String(n).padStart(2,"0")).join(":");
-}, 1000);
+
+/* ---------- Minimize ---------- */
+let timers = [];
+function restore(behind) {
+  state.min = false;
+  if (behind) { z.target = 0; raise("chat"); raise("sheet"); z.target = 1; }
+  else raise("target");
+  els.target.classList.remove("min");
+  place(); update();
+}
+function minimize() {
+  if (state.gap) return;
+  if (state.min) { restore(false); return; }
+  state.min = true;
+  els.target.classList.add("min");
+  if ($("#protect").checked) {
+    state.gap = true;
+    if (state.rec === "rec") pushFrame(null);
+    timers.push(setTimeout(() => restore(true), 900));
+    timers.push(setTimeout(() => { state.gap = false; paint(); update(); }, 1400));
+  }
+  update();
+}
+$("#minimize").addEventListener("click", minimize);
+$("#min-btn").addEventListener("click", minimize);
+$("#protect").addEventListener("change", e => {
+  if (e.target.checked && state.min && !state.gap) restore(true);
+  update();
+});
+$("#try-min").addEventListener("click", () => {
+  $("#protect").checked = true;
+  desk.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "center" });
+  setTimeout(() => { if (!state.min) minimize(); }, reduced ? 100 : 800);
+});
+
+/* ---------- Recording controls ---------- */
+function act(name) {
+  if (name === "rec") {
+    if (state.rec === "stopped") { state.rec = "rec"; state.time = 0; state.file = 1; clearStrip(); }
+    else state.rec = "stopped";
+  } else if (name === "pause") {
+    if (state.rec === "rec") state.rec = "paused";
+    else if (state.rec === "paused") { state.rec = "rec"; if (state.split) state.file++; }
+  } else if (name === "bar") {
+    setView(state.view === "bar" ? "tray" : "bar");
+  }
+  paint(); update();
+}
+$$("[data-act]").forEach(b => b.addEventListener("click", () => act(b.dataset.act)));
+addEventListener("keydown", e => {
+  if (!e.ctrlKey || !e.altKey || e.repeat) return;
+  const b = $(`.sc[data-key="${e.code}"]`);
+  if (!b) return;
+  e.preventDefault();
+  b.classList.add("hit"); setTimeout(() => b.classList.remove("hit"), 180);
+  act(b.dataset.act);
+});
+
+/* ---------- Choices ---------- */
+function press(selector, el) { $$(selector).forEach(b => b.setAttribute("aria-pressed", String(b === el))); }
+
+$$("[data-scene]").forEach(b => b.addEventListener("click", () => {
+  state.scene = b.dataset.scene;
+  $$("[data-scene]").forEach(x => x.setAttribute("aria-pressed", String(x.dataset.scene === state.scene)));
+  $("#target-name").textContent = names[state.scene];
+  if (state.min && !state.gap) restore(false);
+  if (state.rec === "rec") fillStrip();
+  paint();
+}));
+$$("[data-quality]").forEach(b => b.addEventListener("click", () => { press("[data-quality]", b); $("#s-quality").textContent = b.dataset.quality; }));
+$$("[data-audio]").forEach(b => b.addEventListener("click", () => {
+  press("[data-audio]", b);
+  $("#s-audio").textContent = b.dataset.audio;
+  const on = b.dataset.on.split(" ");
+  $$("[data-src]").forEach(s => s.classList.toggle("on", on.includes(s.dataset.src)));
+}));
+$$("[data-format]").forEach(b => b.addEventListener("click", () => {
+  press("[data-format]", b);
+  state.format = b.dataset.format;
+  $$("[data-ext]").forEach(e => e.textContent = state.format);
+  $$("[data-ext-upper]").forEach(e => e.textContent = state.format.toUpperCase());
+  [...$("#seq-preview").children].forEach(el => {
+    el.textContent = el.textContent.replace(/\.(mkv|mp4|webm)$/, `.${state.format}`);
+  });
+  update();
+}));
+$$("[data-eq]").forEach(b => b.addEventListener("click", () => {
+  press("[data-eq]", b);
+  const eq = b.dataset.eq;
+  $("#seq-eq-label").textContent = eq;
+  const nums = eq === "x=x+5" ? [5, 10, 15] : [1, 2, 3];
+  [...$("#seq-preview").children].forEach((el, idx) => {
+    el.textContent = `Lecture ${nums[idx]}.${state.format}`;
+  });
+}));
+
+function setView(view) {
+  state.view = view;
+  press("[data-view]", $(`[data-view="${view}"]`));
+  $("#tiny").classList.toggle("silent", view === "tray");
+  $("#recbar").hidden = view === "tray";
+}
+$$("[data-view]").forEach(b => b.addEventListener("click", () => { setView(b.dataset.view); update(); }));
+
+/* Follow-window card */
+function follow() {
+  const v = +$("#resize").value / 100, fixed = $('[data-frame="Fixed area"]').getAttribute("aria-pressed") === "true";
+  const w = { left: 4 + v * 10, width: 42 + v * 44, height: 56 + v * 24 };
+  Object.assign($("#fwin").style, { left: w.left + "%", width: w.width + "%", height: w.height + "%" });
+  const f = fixed
+    ? { left: `${w.left + 4}%`, top: "34%", width: "32%", height: "34%" }
+    : { left: `calc(${w.left}% - 8px)`, top: "calc(13% - 8px)", width: `calc(${w.width}% + 16px)`, height: `calc(${w.height}% + 16px)` };
+  Object.assign($("#fframe").style, f);
+}
+$("#resize").addEventListener("input", follow);
+$$("[data-frame]").forEach(b => b.addEventListener("click", () => { press("[data-frame]", b); $("#s-frame").textContent = b.dataset.frame; follow(); }));
+
+/* ---------- Status and labels ---------- */
+const mmss = n => [Math.floor(n / 60), Math.floor(n) % 60].map(x => String(x).padStart(2, "0")).join(":");
+function setText(el, text) { if (el.textContent !== text) el.textContent = text; }
+
+function update() {
+  const t = mmss(state.time), rec = state.rec;
+  document.body.dataset.rec = rec;
+  $$("[data-time]").forEach(e => setText(e, t));
+  setText($("#size"), (state.time * .4).toFixed(1) + " MB");
+  setText($("#badge"), { rec: "Rec", paused: "Paused", stopped: "Saved" }[rec]);
+  setText($("#video-title"), state.split && state.file > 1 ? `Your video, file ${state.file}` : "Your video");
+  setText($("#big-label"), { rec: "Recording ", paused: "Paused at ", stopped: "Stopped at " }[rec] + t);
+  $("#big-rec").setAttribute("aria-pressed", String(rec !== "stopped"));
+  frame.classList.toggle("off", state.min || rec === "stopped");
+
+  const pauseBtn = $('#recbar [data-act="pause"]'), recBtn = $('#recbar [data-act="rec"]');
+  $("#pause-ic").setAttribute("d", rec === "paused" ? "M2 1l9 5-9 5z" : "M2 1h3v10H2zM7 1h3v10H7z");
+  pauseBtn.setAttribute("aria-label", rec === "paused" ? "Resume" : "Pause");
+  $("#stop-ic").setAttribute("d", rec === "stopped" ? "M6 1a5 5 0 1 1 0 10A5 5 0 0 1 6 1z" : "M2 2h8v8H2z");
+  recBtn.setAttribute("aria-label", rec === "stopped" ? "Start" : "Stop");
+  setText($("#minimize"), state.min && !state.gap ? "Restore it" : "Minimize it");
+
+  const veil = $("#veil");
+  let veilText = "";
+  if (rec === "stopped") veilText = `Saved as ${state.format.toUpperCase()} in the folder you choose`;
+  else if (rec === "paused") veilText = "Paused";
+  else if (state.min && !state.gap) veilText = "Window minimized. No new frames.";
+  veil.hidden = !veilText; setText(veil, veilText);
+
+  const c = coverage();
+  let s;
+  if (rec === "stopped") s = "Stopped. Press Start or Ctrl Alt R to record again.";
+  else if (rec === "paused") s = "Paused. Press Ctrl Alt P to carry on.";
+  else if (state.gap) s = "Bringing the window back behind your work. There's a brief gap.";
+  else if (state.min) s = "Minimize protection is off, so the minimized window stops drawing.";
+  else if (c >= 99) s = "Completely buried. Your video still shows the whole window.";
+  else if (c > 0) s = `${c}% covered on screen. 0% covered in your video.`;
+  else s = "Drag another window over the recorded one.";
+  setText($("#status"), s);
+}
+
+/* ---------- Loop ---------- */
+const thumbs = $$(".picker button").map(b => ({ ctx: b.querySelector("canvas").getContext("2d"), scene: b.dataset.scene }));
+function paintThumbs() {
+  thumbs.forEach(t => { t.ctx.setTransform(.3, 0, 0, .3, 0, 0); scenes[t.scene](t.ctx, clock); });
+}
+let last = performance.now(), acc = 0, stripAcc = 0, thumbAcc = 0;
+function loop(now) {
+  const dt = Math.min((now - last) / 1000, .25);
+  last = now; acc += dt;
+  if (state.rec === "rec") state.time += dt;
+  if (acc >= 1 / 30) {
+    if (!reduced) { clock += acc; thumbAcc += acc; stripAcc += acc; }
+    acc = 0;
+    paint(); update();
+    if (stripAcc > 1.2) { stripAcc = 0; if (recordingFrames()) pushFrame(source); }
+    if (thumbAcc > .25) { thumbAcc = 0; paintThumbs(); }
+  }
+  requestAnimationFrame(loop);
+}
+
+/* Highlight the section in view */
+const links = $$("nav a");
+const seen = new IntersectionObserver(entries => entries.forEach(e => {
+  const a = links.find(l => l.hash === "#" + e.target.id);
+  if (a) a.setAttribute("aria-current", String(e.isIntersecting));
+}), { rootMargin: "-45% 0px -50% 0px" });
+$$("section[id]").forEach(s => seen.observe(s));
+
+place(); follow(); fillStrip(); paintThumbs(); paint(); update();
+document.fonts.ready.then(() => { paintThumbs(); paint(); });
+requestAnimationFrame(loop);
+
+/* Opening moment: the chat slides over the recorded window */
+if (!reduced) {
+  pos.chat = { ...home.chat, x: .72, y: .5 }; place();
+  setTimeout(() => {
+    if (buried || pos.chat.x !== .72) return;
+    ease(true); pos.chat = { ...home.chat }; place(); update();
+  }, 900);
+}
 </script>
 </body>
 </html>
