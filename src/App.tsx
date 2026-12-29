@@ -538,47 +538,71 @@ export default function App() {
                 <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                   <h3 className="text-sm font-semibold">Audio</h3>
                   <div className="space-y-2 text-xs">
-                    <label className="flex items-center justify-between">
+                    <label className="flex items-center justify-between gap-2">
                       <span>Target app audio (process loopback)</span>
-                      <input
-                        type="checkbox"
-                        disabled={isActive || !config.follow_window}
-                        checked={config.audio.app_loopback_enabled}
-                        onChange={(e) =>
-                          updateConfig({
-                            audio: { ...config.audio, app_loopback_enabled: e.target.checked },
-                          })
-                        }
-                        className="accent-rose-600"
-                      />
+                      <div className="flex items-center gap-2">
+                        <div className="h-2 w-16 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                          <div
+                            className="h-full bg-emerald-500 transition-all"
+                            style={{ width: `${Math.min(100, Math.round(snapshot.app_audio_level * 100))}%` }}
+                          />
+                        </div>
+                        <input
+                          type="checkbox"
+                          disabled={isActive || !config.follow_window}
+                          checked={config.audio.app_loopback_enabled}
+                          onChange={(e) =>
+                            updateConfig({
+                              audio: { ...config.audio, app_loopback_enabled: e.target.checked },
+                            })
+                          }
+                          className="accent-rose-600"
+                        />
+                      </div>
                     </label>
-                    <label className="flex items-center justify-between">
+                    <label className="flex items-center justify-between gap-2">
                       <span>System sound</span>
-                      <input
-                        type="checkbox"
-                        disabled={isActive}
-                        checked={config.audio.system_loopback_enabled}
-                        onChange={(e) =>
-                          updateConfig({
-                            audio: { ...config.audio, system_loopback_enabled: e.target.checked },
-                          })
-                        }
-                        className="accent-rose-600"
-                      />
+                      <div className="flex items-center gap-2">
+                        <div className="h-2 w-16 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                          <div
+                            className="h-full bg-emerald-500 transition-all"
+                            style={{ width: `${Math.min(100, Math.round(snapshot.system_audio_level * 100))}%` }}
+                          />
+                        </div>
+                        <input
+                          type="checkbox"
+                          disabled={isActive}
+                          checked={config.audio.system_loopback_enabled}
+                          onChange={(e) =>
+                            updateConfig({
+                              audio: { ...config.audio, system_loopback_enabled: e.target.checked },
+                            })
+                          }
+                          className="accent-rose-600"
+                        />
+                      </div>
                     </label>
-                    <label className="flex items-center justify-between">
+                    <label className="flex items-center justify-between gap-2">
                       <span>Microphone</span>
-                      <input
-                        type="checkbox"
-                        disabled={isActive}
-                        checked={config.audio.mic_enabled}
-                        onChange={(e) =>
-                          updateConfig({
-                            audio: { ...config.audio, mic_enabled: e.target.checked },
-                          })
-                        }
-                        className="accent-rose-600"
-                      />
+                      <div className="flex items-center gap-2">
+                        <div className="h-2 w-16 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800">
+                          <div
+                            className="h-full bg-emerald-500 transition-all"
+                            style={{ width: `${Math.min(100, Math.round(snapshot.mic_audio_level * 100))}%` }}
+                          />
+                        </div>
+                        <input
+                          type="checkbox"
+                          disabled={isActive}
+                          checked={config.audio.mic_enabled}
+                          onChange={(e) =>
+                            updateConfig({
+                              audio: { ...config.audio, mic_enabled: e.target.checked },
+                            })
+                          }
+                          className="accent-rose-600"
+                        />
+                      </div>
                     </label>
                     {config.audio.mic_enabled && (
                       <select
@@ -637,7 +661,6 @@ export default function App() {
                         <option value="low">Low (≤720p30)</option>
                         <option value="medium">Medium (≤1080p30)</option>
                         <option value="best">Best (Native 60fps)</option>
-                        <option value="lossless">Pixel-exact RGB (FFV1 lossless, very large)</option>
                       </select>
                     </label>
                     <label className="flex items-center justify-between">

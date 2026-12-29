@@ -35,15 +35,6 @@ pub fn compute_preset_summary(
         QualityPreset::Low => (720u32, 30u32, 2_500u32, None),
         QualityPreset::Medium => (1080u32, 30u32, 6_000u32, None),
         QualityPreset::Best => (u32::MAX, 60u32, 14_000u32, None),
-        QualityPreset::Lossless => (
-            u32::MAX,
-            60u32,
-            80_000u32,
-            Some(
-                "Lossless master produces very large files for editing. Some players cannot open 4:4:4."
-                    .to_string(),
-            ),
-        ),
     };
 
     let (target_w, target_h) = if h > max_h {

@@ -14,7 +14,7 @@ export type RecordingMode = "silent" | "show_up";
 export type PauseBehavior = "stitch" | "separate_files";
 export type ContainerFormat = "mkv" | "mp4" | "webm";
 export type VideoCodec = "h264" | "hevc" | "av1";
-export type QualityPreset = "low" | "medium" | "best" | "lossless";
+export type QualityPreset = "low" | "medium" | "best";
 export type TitleMatchMode = "exact" | "contains" | "regex";
 
 export interface WindowRectInfo {

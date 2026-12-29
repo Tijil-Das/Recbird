@@ -121,7 +121,9 @@ impl WgcCapture {
                                         desc.Width.max(2),
                                         desc.Height.max(2),
                                         desc.Format,
-                                        windows::Win32::Graphics::Direct3D11::D3D11_BIND_SHADER_RESOURCE.0 as u32,
+                                        (windows::Win32::Graphics::Direct3D11::D3D11_BIND_RENDER_TARGET
+                                            | windows::Win32::Graphics::Direct3D11::D3D11_BIND_SHADER_RESOURCE)
+                                            .0 as u32,
                                     ) {
                                         unsafe { d3d_cb.context.CopyResource(&owned, &tex); }
                                         *latest_cb.lock() = Some(CapturedFrame {

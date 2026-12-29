@@ -57,13 +57,27 @@ pub enum VideoCodec {
     Av1,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum QualityPreset {
     Low,
     Medium,
     Best,
-    Lossless,
+}
+
+impl<'de> Deserialize<'de> for QualityPreset {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: serde::Deserializer<'de>,
+    {
+        let s = String::deserialize(deserializer)?;
+        match s.to_ascii_lowercase().as_str() {
+            "low" => Ok(QualityPreset::Low),
+            "medium" => Ok(QualityPreset::Medium),
+            // Migrate any old "lossless" or "max" saved settings to Best
+            _ => Ok(QualityPreset::Best),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

@@ -6,7 +6,6 @@ use crate::encoder::mf_h264::MfH264Encoder;
 use crate::encoder::mkv_writer::MkvMuxer;
 use crate::encoder::{EncodedPacket, EncoderConfig, VideoEncoder};
 use crate::config::{AudioConfig, FixedDimensionRegion, FollowMode, QualityPreset, ResizePolicy, VideoCodec};
-use crate::encoder::ffmpeg_hw::FfmpegPipeEncoder;
 use crate::gpu::{
     compute_1to1_pad_rects, compute_fit_rects, compute_fixed_region_rects, debug_dump_texture_png,
     D3D11Context, GpuVideoProcessor,
@@ -103,229 +102,12 @@ pub struct RecordingPipeline {
 impl RecordingPipeline {
     pub fn start(cfg: PipelineConfig) -> Result<Self> {
         let fps = cfg.fps.clamp(1, 240);
-
-        // Try FFmpeg hardware constant-quality encoder first (exact physical pixels, ICQ/CQ, BT.709).
-        // Fall back to Media Foundation H.264 if FFmpeg is not available.
-        let ffmpeg_enc = FfmpegPipeEncoder::start(
-            &cfg.output_path,
-            cfg.width,
-            cfg.height,
-            fps,
-            cfg.codec,
-            cfg.quality,
-            cfg.sharp_text_444,
-        );
-        if let Ok(mut ff_enc) = ffmpeg_enc {
-            let enc_name = ff_enc.encoder_name.clone();
-            let enc_w = ff_enc.width;
-            let enc_h = ff_enc.height;
-            tracing::info!(
-                "Step 2: Using FFmpeg hardware master '{}' ({}x{} @ {}fps, pixfmt={}, color={})",
-                enc_name,
-                enc_w,
-                enc_h,
-                fps,
-                ff_enc.pixel_format,
-                ff_enc.color_tags
-            );
-
-            let stop_flag = Arc::new(AtomicBool::new(false));
-            let paused_flag = Arc::new(AtomicBool::new(false));
-            let dropped_frames = Arc::new(AtomicU64::new(0));
-            let encoded_frames = Arc::new(AtomicU64::new(0));
-            let packets_written = Arc::new(AtomicU64::new(0));
-            let bytes_written = Arc::new(AtomicU64::new(0));
-            let active_encoder = Arc::new(Mutex::new(enc_name));
-            let last_error = Arc::new(Mutex::new(None));
-            let clock = Arc::new(Mutex::new(MonotonicClock::start_now()));
-
-            let (bgra_tx, bgra_rx) = bounded::<Arc<Vec<u8>>>(16);
-            let enc_count = Arc::clone(&encoded_frames);
-            let enc_err = Arc::clone(&last_error);
-            let enc_bytes = Arc::clone(&bytes_written);
-            let out_path_clone = cfg.output_path.clone();
-
-            let encode_thread = thread::Builder::new()
-                .name("recbird-ffmpeg-encode".into())
-                .spawn(move || {
-                    while let Ok(buf) = bgra_rx.recv() {
-                        if let Err(e) = ff_enc.write_bgra_frame(&buf) {
-                            let msg = format!("FFmpeg write error: {e:?}");
-                            tracing::error!("{msg}");
-                            *enc_err.lock() = Some(msg);
-                            break;
-                        }
-                        enc_count.fetch_add(1, Ordering::Relaxed);
-                        if let Ok(meta) = std::fs::metadata(&out_path_clone) {
-                            enc_bytes.store(meta.len(), Ordering::Relaxed);
-                        }
-                    }
-                    if let Err(e) = ff_enc.finish() {
-                        let msg = format!("FFmpeg finish error: {e:?}");
-                        tracing::error!("{msg}");
-                        *enc_err.lock() = Some(msg);
-                    }
-                    if let Ok(meta) = std::fs::metadata(&out_path_clone) {
-                        enc_bytes.store(meta.len(), Ordering::Relaxed);
-                    }
-                })?;
-
-            let p_stop = Arc::clone(&stop_flag);
-            let p_paused = Arc::clone(&paused_flag);
-            let p_dropped = Arc::clone(&dropped_frames);
-            let p_clock = Arc::clone(&clock);
-            let p_err = Arc::clone(&last_error);
-            let p_target = cfg.target.clone();
-            let p_cursor = cfg.capture_cursor;
-
-            let pacer_thread = thread::Builder::new()
-                .name("recbird-pacer".into())
-                .spawn(move || {
-                    unsafe {
-                        let _ = RoInitialize(RO_INIT_MULTITHREADED);
-                        let _ = SetThreadExecutionState(
-                            ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED,
-                        );
-                    }
-                    let d3d = match D3D11Context::new() {
-                        Ok(d) => Arc::new(d),
-                        Err(e) => {
-                            *p_err.lock() = Some(format!("D3D11Context::new failed: {e:?}"));
-                            unsafe {
-                                let _ = SetThreadExecutionState(ES_CONTINUOUS);
-                                RoUninitialize();
-                            }
-                            return;
-                        }
-                    };
-                    let capture_res = match p_target {
-                        CaptureTarget::Window { hwnd, include_secondary } => WgcCapture::start_window(
-                            Arc::clone(&d3d),
-                            HWND(hwnd as *mut _),
-                            p_cursor,
-                            include_secondary,
-                        ),
-                        CaptureTarget::Monitor { hmonitor } => WgcCapture::start_monitor(
-                            Arc::clone(&d3d),
-                            HMONITOR(hmonitor as *mut _),
-                            p_cursor,
-                        ),
-                    };
-                    let mut capture = match capture_res {
-                        Ok(c) => {
-                            tracing::info!("Step 3: Capture started");
-                            c
-                        }
-                        Err(e) => {
-                            *p_err.lock() = Some(format!("WGC start failed: {e:?}"));
-                            unsafe {
-                                let _ = SetThreadExecutionState(ES_CONTINUOUS);
-                                RoUninitialize();
-                            }
-                            return;
-                        }
-                    };
-                    let frame_interval_100ns = (10_000_000i64) / (fps as i64);
-                    let timer = unsafe {
-                        CreateWaitableTimerExW(
-                            None,
-                            None,
-                            CREATE_WAITABLE_TIMER_HIGH_RESOLUTION,
-                            TIMER_ALL_ACCESS.0,
-                        )
-                        .ok()
-                    };
-                    let mut last_bgra_arc: Option<Arc<Vec<u8>>> = None;
-                    let mut staging = None;
-                    let mut first_logged = false;
-                    let mut sent_frames: u64 = 0;
-
-                    while !p_stop.load(Ordering::Relaxed) {
-                        if let Some(t) = timer {
-                            let due_time: i64 = -frame_interval_100ns;
-                            unsafe {
-                                let _ = SetWaitableTimer(t, &due_time, 0, None, None, false);
-                                let _ = WaitForSingleObject(t, 100);
-                            }
-                        } else {
-                            thread::sleep(Duration::from_micros((1_000_000 / fps) as u64));
-                        }
-                        if p_stop.load(Ordering::Relaxed) {
-                            break;
-                        }
-                        if p_paused.load(Ordering::Relaxed) {
-                            continue;
-                        }
-                        if let Some(f) = capture.take_or_peek_latest() {
-                            if !first_logged {
-                                tracing::info!(
-                                    "Step 4: First frame received: {}x{}",
-                                    f.content_size.Width,
-                                    f.content_size.Height
-                                );
-                                first_logged = true;
-                            }
-                            if let Ok(bgra) = crate::gpu::read_bgra_frame_bytes(
-                                &d3d,
-                                &f.texture,
-                                enc_w,
-                                enc_h,
-                                &mut staging,
-                            ) {
-                                last_bgra_arc = Some(Arc::new(bgra));
-                            }
-                        }
-                        let Some(ref frame_arc) = last_bgra_arc else { continue };
-                        let elapsed_ns = p_clock.lock().elapsed_active_ns().max(0) as u64;
-                        let target_frames = ((elapsed_ns as u128 * fps as u128) / 1_000_000_000u128) as u64;
-                        while sent_frames <= target_frames && !p_stop.load(Ordering::Relaxed) {
-                            if bgra_tx.try_send(Arc::clone(frame_arc)).is_err() {
-                                p_dropped.fetch_add(1, Ordering::Relaxed);
-                                break;
-                            }
-                            sent_frames += 1;
-                        }
-                    }
-                    drop(staging);
-                    capture.stop();
-                    drop(capture);
-                    drop(d3d);
-                    drop(bgra_tx);
-                    if let Some(t) = timer {
-                        unsafe { let _ = CloseHandle(t); }
-                    }
-                    unsafe {
-                        let _ = SetThreadExecutionState(ES_CONTINUOUS);
-                    }
-                })?;
-
-            return Ok(Self {
-                stop_flag,
-                paused_flag,
-                dropped_frames,
-                encoded_frames,
-                packets_written,
-                bytes_written,
-                active_encoder,
-                last_error,
-                output_path: cfg.output_path,
-                clock,
-                audio_mgr: None,
-                anti_minimize_guard: None,
-                pacer_thread: Some(pacer_thread),
-                encode_thread: Some(encode_thread),
-                mux_thread: None,
-            });
-        }
-
         // H.264 hardware encoders (especially Intel QSV) require 16-pixel macroblock-aligned NV12 surfaces.
         // Pad UP (never shrink/resample) so 1366x768 -> 1376x768 preserves 1:1 physical pixels.
-        let d3d = Arc::new(D3D11Context::new().context("D3D11Context::new")?);
         let disp_w = cfg.width.max(16);
         let disp_h = cfg.height.max(16);
         let out_w = (disp_w + 15) & !15;
         let out_h = (disp_h + 15) & !15;
-        let fps = cfg.fps.clamp(1, 240);
 
         tracing::info!("Step 1: Target {:?}, output={}", cfg.target, cfg.output_path.display());
 
@@ -758,7 +540,15 @@ impl RecordingPipeline {
     }
 
     pub fn last_error(&self) -> Option<String> {
-        self.last_error.lock().clone()
+        if let Some(err) = self.last_error.lock().clone() {
+            return Some(err);
+        }
+        if let Some(ref am) = self.audio_mgr {
+            if let Some(aerr) = am.last_error() {
+                return Some(aerr);
+            }
+        }
+        None
     }
 
     pub fn pause(&self) {

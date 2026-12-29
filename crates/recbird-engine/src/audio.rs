@@ -88,6 +88,7 @@ pub struct AudioCaptureManager {
     stop_flag: Arc<AtomicBool>,
     paused_flag: Arc<AtomicBool>,
     meters: Arc<Mutex<AudioMeters>>,
+    last_error: Arc<Mutex<Option<String>>>,
     threads: Vec<JoinHandle<()>>,
     pub chunk_rx: Receiver<AudioChunk>,
 }
@@ -101,6 +102,7 @@ impl AudioCaptureManager {
         let stop_flag = Arc::new(AtomicBool::new(false));
         let paused_flag = Arc::new(AtomicBool::new(false));
         let meters = Arc::new(Mutex::new(AudioMeters::default()));
+        let last_error = Arc::new(Mutex::new(None));
         let (chunk_tx, chunk_rx) = bounded::<AudioChunk>(128);
         let mut threads = Vec::new();
 
@@ -114,6 +116,7 @@ impl AudioCaptureManager {
                     Arc::clone(&stop_flag),
                     Arc::clone(&paused_flag),
                     Arc::clone(&meters),
+                    Arc::clone(&last_error),
                     Arc::clone(&clock),
                     chunk_tx.clone(),
                 ));
@@ -129,6 +132,7 @@ impl AudioCaptureManager {
                 Arc::clone(&stop_flag),
                 Arc::clone(&paused_flag),
                 Arc::clone(&meters),
+                Arc::clone(&last_error),
                 Arc::clone(&clock),
                 chunk_tx.clone(),
             ));
@@ -143,6 +147,7 @@ impl AudioCaptureManager {
                 Arc::clone(&stop_flag),
                 Arc::clone(&paused_flag),
                 Arc::clone(&meters),
+                Arc::clone(&last_error),
                 Arc::clone(&clock),
                 chunk_tx.clone(),
             ));
@@ -152,9 +157,14 @@ impl AudioCaptureManager {
             stop_flag,
             paused_flag,
             meters,
+            last_error,
             threads,
             chunk_rx,
         }
+    }
+
+    pub fn last_error(&self) -> Option<String> {
+        self.last_error.lock().clone()
     }
 
     pub fn set_paused(&self, paused: bool) {
@@ -182,6 +192,7 @@ fn spawn_capture_thread(
     stop_flag: Arc<AtomicBool>,
     paused_flag: Arc<AtomicBool>,
     meters: Arc<Mutex<AudioMeters>>,
+    last_error: Arc<Mutex<Option<String>>>,
     clock: Arc<Mutex<MonotonicClock>>,
     tx: Sender<AudioChunk>,
 ) -> JoinHandle<()> {
@@ -201,7 +212,9 @@ fn spawn_capture_thread(
                     &clock,
                     &tx,
                 ) {
-                    tracing::warn!("WASAPI capture ({kind:?}) interrupted: {e:?}; retrying in 500ms");
+                    let msg = format!("Audio source ({kind:?}) error: {e:#}");
+                    tracing::warn!("{msg}; retrying in 500ms");
+                    *last_error.lock() = Some(msg);
                     thread::sleep(Duration::from_millis(500));
                 }
             }
