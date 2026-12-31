@@ -217,6 +217,47 @@ impl Default for SequentialNamingConfig {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DurationUnit {
+    Seconds,
+    Minutes,
+    Hours,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AutoStopStartConfig {
+    pub enabled: bool,
+    pub duration_value: u32,
+    pub duration_unit: DurationUnit,
+}
+
+impl Default for AutoStopStartConfig {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            duration_value: 60,
+            duration_unit: DurationUnit::Minutes,
+        }
+    }
+}
+
+impl AutoStopStartConfig {
+    /// Returns the configured split interval in seconds (minimum 5s when enabled).
+    pub fn interval_secs(&self) -> Option<u64> {
+        if !self.enabled {
+            return None;
+        }
+        let mult: u64 = match self.duration_unit {
+            DurationUnit::Seconds => 1,
+            DurationUnit::Minutes => 60,
+            DurationUnit::Hours => 3600,
+        };
+        let secs = (self.duration_value as u64).saturating_mul(mult);
+        Some(secs.max(5))
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppConfig {
     pub schema_version: u32,
@@ -241,6 +282,8 @@ pub struct AppConfig {
     pub shortcuts: ShortcutConfig,
     pub auto_split_minutes: Option<u32>,
     pub auto_split_mb: Option<u64>,
+    #[serde(default)]
+    pub auto_stop_start: AutoStopStartConfig,
     pub auto_rebind: bool,
     pub auto_stop_on_close: bool,
     pub countdown_seconds: u32,
@@ -285,6 +328,7 @@ impl Default for AppConfig {
             shortcuts: ShortcutConfig::default(),
             auto_split_minutes: None,
             auto_split_mb: None,
+            auto_stop_start: AutoStopStartConfig::default(),
             auto_rebind: true,
             auto_stop_on_close: false,
             countdown_seconds: 0,
@@ -320,5 +364,47 @@ impl AppConfig {
         let json = serde_json::to_string_pretty(self)?;
         std::fs::write(path, json)?;
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn auto_stop_start_interval_clamps_and_scales() {
+        let disabled = AutoStopStartConfig::default();
+        assert_eq!(disabled.interval_secs(), None);
+
+        let sec_min = AutoStopStartConfig {
+            enabled: true,
+            duration_value: 1,
+            duration_unit: DurationUnit::Seconds,
+        };
+        assert_eq!(sec_min.interval_secs(), Some(5));
+
+        let mins = AutoStopStartConfig {
+            enabled: true,
+            duration_value: 30,
+            duration_unit: DurationUnit::Minutes,
+        };
+        assert_eq!(mins.interval_secs(), Some(1800));
+
+        let hrs = AutoStopStartConfig {
+            enabled: true,
+            duration_value: 2,
+            duration_unit: DurationUnit::Hours,
+        };
+        assert_eq!(hrs.interval_secs(), Some(7200));
+    }
+
+    #[test]
+    fn deserializes_legacy_config_without_auto_stop_start() {
+        let mut legacy = serde_json::to_value(AppConfig::default()).unwrap();
+        legacy.as_object_mut().unwrap().remove("auto_stop_start");
+        let parsed: AppConfig = serde_json::from_value(legacy).unwrap();
+        assert!(!parsed.auto_stop_start.enabled);
+        assert_eq!(parsed.auto_stop_start.duration_value, 60);
+        assert_eq!(parsed.auto_stop_start.duration_unit, DurationUnit::Minutes);
     }
 }

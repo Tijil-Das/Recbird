@@ -53,6 +53,11 @@ export default function ShowUpBar() {
           }`}
         />
         <span className="font-mono font-semibold">{fmtTime(snap?.elapsed_ms ?? 0)}</span>
+        {snap && snap.part_number > 1 && (
+          <span className="rounded bg-zinc-800 px-1 py-0.5 font-mono text-[10px] text-zinc-200">
+            P{snap.part_number}
+          </span>
+        )}
         {!collapsed && snap && (
           <div className="flex items-center gap-2 text-[11px] text-zinc-400">
             <span>{fmtSize(snap.file_size_bytes)}</span>

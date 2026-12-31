@@ -16,5 +16,8 @@ pub mod state;
 pub mod window_enum;
 pub mod window_rules;
 
-pub use config::{AppConfig, FollowMode, PauseBehavior, QualityPreset, RecordingMode, ResizePolicy};
+pub use config::{
+    AppConfig, AutoStopStartConfig, DurationUnit, FollowMode, PauseBehavior, QualityPreset,
+    RecordingMode, ResizePolicy,
+};
 pub use state::{EngineCommand, EngineEvent, EngineSnapshot, RecordingState, StateMachine};

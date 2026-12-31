@@ -68,6 +68,7 @@ export default function App() {
     error_message: null,
     markers_count: 0,
     part_number: 1,
+    total_elapsed_ms: 0,
   });
   const [audioDevices, setAudioDevices] = useState<{ id: string; name: string }[]>([]);
   const [selectedHwnd, setSelectedHwnd] = useState<number | null>(null);
@@ -451,6 +452,14 @@ export default function App() {
                     />
                     <span className="tabular-nums">{fmtTime(snapshot.elapsed_ms)}</span>
                   </span>
+                  {(snapshot.part_number > 1 || config.auto_stop_start?.enabled) && (
+                    <span className="rounded bg-[var(--accent-subtle)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--text-primary)]">
+                      Part {snapshot.part_number}
+                      {snapshot.part_number > 1
+                        ? ` · Total ${fmtTime(snapshot.total_elapsed_ms)}`
+                        : ""}
+                    </span>
+                  )}
                   <span className="truncate text-[13px] text-[var(--text-secondary)]">
                     {sourceLabel}
                   </span>

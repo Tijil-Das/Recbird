@@ -12,8 +12,12 @@ pub struct MonotonicClock {
 impl MonotonicClock {
     /// Creates and starts a new monotonic clock anchored at the current QPC instant.
     pub fn start_now() -> Self {
+        Self::new_at(query_qpc_counter())
+    }
+
+    /// Creates and starts a new monotonic clock anchored at a specific QPC instant.
+    pub fn new_at(start_qpc: i64) -> Self {
         let frequency = query_qpc_frequency();
-        let start_qpc = query_qpc_counter();
         Self {
             frequency,
             start_qpc,

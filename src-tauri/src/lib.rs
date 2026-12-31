@@ -15,7 +15,10 @@ use recbird_engine::{
         MarkerRecord, RecordingItem,
     },
     naming::{resolve_sequential_output_path, resolve_unique_output_path, NamingContext},
-    pipeline::{CaptureTarget, PipelineConfig, RecordingPipeline},
+    pipeline::{
+        CaptureTarget, PipelineConfig, RecordingPipeline, SegmentRotatedInfo,
+        SegmentRotationConfig,
+    },
     presets::{compute_preset_summary, probe_encoder_capabilities, PresetSummary},
     state::StateTransition,
     window_enum::{
@@ -49,6 +52,31 @@ pub struct AppState {
     pub markers: Mutex<Vec<MarkerRecord>>,
     pub shortcut_errors: Mutex<Vec<String>>,
     _log_guard: Option<diagnostics::LogGuard>,
+}
+
+fn resolve_output_path_for_part(
+    cfg: &AppConfig,
+    app_name: &str,
+    title: &str,
+    part: u32,
+) -> PathBuf {
+    if cfg.sequential_naming.enabled {
+        resolve_sequential_output_path(
+            &cfg.output_dir,
+            &cfg.sequential_naming.prefix,
+            &cfg.sequential_naming.equation,
+            &cfg.sequential_naming.suffix,
+            "mkv",
+        )
+    } else {
+        let ctx = NamingContext {
+            app: app_name.to_string(),
+            title: title.to_string(),
+            part,
+            ..NamingContext::default()
+        };
+        resolve_unique_output_path(&cfg.output_dir, &cfg.filename_template, "mkv", &ctx)
+    }
 }
 
 impl AppState {
@@ -136,23 +164,7 @@ impl AppState {
                     }
                 };
 
-                let ctx = NamingContext {
-                    app: app_name,
-                    title: title.clone(),
-                    part: 1,
-                    ..NamingContext::default()
-                };
-                let out_path = if cfg.sequential_naming.enabled {
-                    resolve_sequential_output_path(
-                        &cfg.output_dir,
-                        &cfg.sequential_naming.prefix,
-                        &cfg.sequential_naming.equation,
-                        &cfg.sequential_naming.suffix,
-                        "mkv",
-                    )
-                } else {
-                    resolve_unique_output_path(&cfg.output_dir, &cfg.filename_template, "mkv", &ctx)
-                };
+                let out_path = resolve_output_path_for_part(&cfg, &app_name, &title, 1);
 
                 let (width, height) = if cfg.follow_window
                     && cfg.follow_mode == FollowMode::FixedRecordingDimension
@@ -173,6 +185,38 @@ impl AppState {
                     cfg.advanced_video.bitrate_kbps,
                 );
 
+                let auto_split = cfg.auto_stop_start.interval_secs().map(|secs| {
+                    let cfg_rot = cfg.clone();
+                    let app_name_rot = app_name.clone();
+                    let title_rot = title.clone();
+                    let app_rot = app.clone();
+                    let st_rot = app.state::<Arc<AppState>>().inner().clone();
+                    SegmentRotationConfig {
+                        interval: Duration::from_secs(secs),
+                        next_output_path: Arc::new(move |part| {
+                            resolve_output_path_for_part(&cfg_rot, &app_name_rot, &title_rot, part)
+                        }),
+                        on_rotated: Some(Arc::new(move |info: SegmentRotatedInfo| {
+                            let old_markers = std::mem::take(&mut *st_rot.markers.lock());
+                            let _ = write_markers_sidecar(&info.completed_output_path, &old_markers);
+                            let cloned = {
+                                let mut snap = st_rot.snapshot.lock();
+                                snap.part_number = info.new_part;
+                                snap.current_output_path =
+                                    Some(info.new_output_path.to_string_lossy().to_string());
+                                snap.file_size_bytes = 0;
+                                snap.elapsed_ms = 0;
+                                snap.total_elapsed_ms = info.total_elapsed_ms;
+                                snap.dropped_frames = 0;
+                                snap.markers_count = 0;
+                                snap.active_encoder = info.new_encoder_name;
+                                snap.clone()
+                            };
+                            let _ = app_rot.emit("recording-status", &cloned);
+                        })),
+                    }
+                });
+
                 let pipe_cfg = PipelineConfig {
                     target,
                     target_pid,
@@ -191,6 +235,7 @@ impl AppState {
                     codec: cfg.codec,
                     quality: cfg.quality,
                     sharp_text_444: cfg.advanced_video.sharp_text_444,
+                    auto_split,
                 };
 
                 if cfg.advanced_video.clean_text_for_recording {
@@ -208,6 +253,11 @@ impl AppState {
                         snap.current_output_path = Some(out_path.to_string_lossy().to_string());
                         snap.target_title = Some(title);
                         snap.markers_count = 0;
+                        snap.part_number = 1;
+                        snap.elapsed_ms = 0;
+                        snap.total_elapsed_ms = 0;
+                        snap.file_size_bytes = 0;
+                        snap.dropped_frames = 0;
                         self.markers.lock().clear();
                         drop(snap);
                         if cfg.recording_mode == RecordingMode::ShowUp {
@@ -247,8 +297,7 @@ impl AppState {
             StateTransition::BeginStop => {
                 self.snapshot.lock().state = RecordingState::Stopping;
                 let pipe_opt = self.pipeline.lock().take();
-                let out_path_opt = self.snapshot.lock().current_output_path.clone();
-                let markers = self.markers.lock().clone();
+                let fallback_out_path = self.snapshot.lock().current_output_path.clone();
                 let app_clone = app.clone();
                 let st_arc = app.state::<Arc<AppState>>().inner().clone();
 
@@ -256,11 +305,17 @@ impl AppState {
                 std::thread::Builder::new()
                     .name("recbird-stop".into())
                     .spawn(move || {
-                        if let Some(pipe) = pipe_opt {
-                            let _ = pipe.stop();
-                        }
-                        if let Some(ref out_path) = out_path_opt {
-                            let _ = write_markers_sidecar(std::path::Path::new(out_path), &markers);
+                        let final_path = if let Some(pipe) = pipe_opt {
+                            pipe.stop()
+                                .ok()
+                                .map(|s| s.current_output_path)
+                                .or_else(|| fallback_out_path.map(PathBuf::from))
+                        } else {
+                            fallback_out_path.map(PathBuf::from)
+                        };
+                        let markers = std::mem::take(&mut *st_arc.markers.lock());
+                        if let Some(ref out_path) = final_path {
+                            let _ = write_markers_sidecar(out_path, &markers);
                         }
                         restore_font_smoothing_if_backed_up(&default_cleartype_backup_path());
                         {
@@ -770,6 +825,10 @@ pub fn run() {
                             let pstats = pipe.stats();
                             let mut snap = shared_state.snapshot.lock();
                             snap.elapsed_ms = pstats.elapsed_ms;
+                            snap.total_elapsed_ms = pstats.total_elapsed_ms;
+                            snap.part_number = pstats.part_number;
+                            snap.current_output_path =
+                                Some(pstats.current_output_path.to_string_lossy().to_string());
                             snap.file_size_bytes = pstats.bytes_written;
                             snap.dropped_frames = pstats.dropped_frames;
                             snap.is_fallback_encoder = pstats.active_encoder.starts_with("MF ");

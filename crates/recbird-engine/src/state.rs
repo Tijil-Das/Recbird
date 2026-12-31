@@ -62,6 +62,8 @@ pub struct EngineSnapshot {
     pub error_message: Option<String>,
     pub markers_count: u32,
     pub part_number: u32,
+    #[serde(default)]
+    pub total_elapsed_ms: u64,
 }
 
 impl Default for EngineSnapshot {
@@ -84,6 +86,7 @@ impl Default for EngineSnapshot {
             error_message: None,
             markers_count: 0,
             part_number: 1,
+            total_elapsed_ms: 0,
         }
     }
 }

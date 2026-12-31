@@ -1,6 +1,9 @@
 use recbird_engine::library::{is_mkv_unfinalized, repair_mkv_in_place};
-use recbird_engine::pipeline::{validate_mkv_file, CaptureTarget, PipelineConfig, RecordingPipeline};
+use recbird_engine::pipeline::{
+    validate_mkv_file, CaptureTarget, PipelineConfig, RecordingPipeline, SegmentRotationConfig,
+};
 use recbird_engine::window_enum::{enumerate_monitors, enumerate_windows};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 #[test]
@@ -51,6 +54,7 @@ fn records_window_to_valid_mkv() {
         codec: recbird_engine::config::VideoCodec::H264,
         quality: recbird_engine::QualityPreset::Best,
         sharp_text_444: false,
+        auto_split: None,
     };
 
     let pipeline = RecordingPipeline::start(cfg).expect("pipeline start");
@@ -109,6 +113,7 @@ fn records_50_rapid_pause_resume_without_crash() {
         codec: recbird_engine::config::VideoCodec::H264,
         quality: recbird_engine::QualityPreset::Best,
         sharp_text_444: false,
+        auto_split: None,
     };
 
     let pipeline = RecordingPipeline::start(cfg).expect("pipeline start");
@@ -182,6 +187,7 @@ fn records_1366x768_60fps_to_valid_mkv() {
         codec: recbird_engine::config::VideoCodec::H264,
         quality: recbird_engine::QualityPreset::Best,
         sharp_text_444: false,
+        auto_split: None,
     };
 
     let pipeline = RecordingPipeline::start(cfg).expect("pipeline start");
@@ -240,6 +246,7 @@ fn records_10s_window_to_playable_mkv_with_step_logs() {
         codec: recbird_engine::config::VideoCodec::H264,
         quality: recbird_engine::QualityPreset::Best,
         sharp_text_444: false,
+        auto_split: None,
     };
 
     let pipeline = RecordingPipeline::start(cfg).expect("pipeline start");
@@ -279,4 +286,75 @@ fn records_10s_window_to_playable_mkv_with_step_logs() {
     }
 
     let _ = std::fs::remove_file(&out_path);
+}
+
+#[test]
+fn auto_stop_and_start_rotates_segments_seamlessly() {
+    let windows = enumerate_windows(false, std::process::id());
+    let Some(target) = windows
+        .into_iter()
+        .find(|w| w.extended_bounds.width() >= 300 && w.extended_bounds.height() >= 200)
+    else {
+        println!("No capturable window >= 300x200; skipping auto_stop_and_start test");
+        return;
+    };
+
+    let dir = std::env::temp_dir().join("recbird_auto_split_test");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let p1 = dir.join("part_1.mkv");
+    let rotated_parts: Arc<Mutex<Vec<u32>>> = Arc::new(Mutex::new(Vec::new()));
+    let rotated_clone = Arc::clone(&rotated_parts);
+    let dir_clone = dir.clone();
+
+    let cfg = PipelineConfig {
+        target: CaptureTarget::Window {
+            hwnd: target.hwnd,
+            include_secondary: false,
+        },
+        target_pid: Some(target.pid),
+        output_path: p1.clone(),
+        width: 1280,
+        height: 720,
+        fps: 30,
+        bitrate_bps: 4_000_000,
+        capture_cursor: true,
+        prefer_hardware: true,
+        follow_mode: recbird_engine::FollowMode::FollowWindowDimensions,
+        resize_policy: recbird_engine::ResizePolicy::FixedCanvasScaleToFit,
+        fixed_dimension: Default::default(),
+        audio: recbird_engine::config::AudioConfig {
+            app_loopback_enabled: false,
+            system_loopback_enabled: true,
+            mic_enabled: false,
+            ..Default::default()
+        },
+        anti_minimize: false,
+        codec: recbird_engine::config::VideoCodec::H264,
+        quality: recbird_engine::QualityPreset::Best,
+        sharp_text_444: false,
+        auto_split: Some(SegmentRotationConfig {
+            interval: Duration::from_secs(2),
+            next_output_path: Arc::new(move |part| dir_clone.join(format!("part_{part}.mkv"))),
+            on_rotated: Some(Arc::new(move |info| {
+                rotated_clone.lock().unwrap().push(info.new_part);
+            })),
+        }),
+    };
+
+    let pipeline = RecordingPipeline::start(cfg).expect("pipeline start");
+    std::thread::sleep(Duration::from_millis(5200));
+    let err = pipeline.last_error();
+    let stats = pipeline.stop().expect("pipeline stop");
+
+    assert!(err.is_none(), "Pipeline had error: {err:?}");
+    let parts = rotated_parts.lock().unwrap().clone();
+    assert!(!parts.is_empty(), "Expected at least one auto rotation");
+    assert!(stats.part_number >= 2, "Expected part_number >= 2, got {}", stats.part_number);
+    assert!(validate_mkv_file(&p1).unwrap(), "Part 1 MKV invalid");
+    let p2 = dir.join("part_2.mkv");
+    assert!(validate_mkv_file(&p2).unwrap(), "Part 2 MKV invalid");
+
+    let _ = std::fs::remove_dir_all(&dir);
 }

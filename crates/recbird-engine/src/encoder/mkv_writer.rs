@@ -20,6 +20,7 @@ pub struct MkvMuxer {
     duration_pos: u64,
     current_cluster_ts_ms: Option<i64>,
     cluster_buf: Vec<u8>,
+    pending_audio: Vec<(Vec<u8>, i64, u8)>,
     last_pts_ms: i64,
     bytes_written: u64,
 }
@@ -58,6 +59,7 @@ impl MkvMuxer {
             duration_pos: 0,
             current_cluster_ts_ms: None,
             cluster_buf: Vec::with_capacity(256 * 1024),
+            pending_audio: Vec::new(),
             last_pts_ms: 0,
             bytes_written: ebml.len() as u64,
         })
@@ -127,11 +129,25 @@ impl MkvMuxer {
         self.cluster_buf.push(if is_keyframe { 0x80 } else { 0x00 });
         self.cluster_buf.extend_from_slice(&avcc_payload);
 
+        if !self.pending_audio.is_empty() {
+            let pending = std::mem::take(&mut self.pending_audio);
+            for (pcm, a_pts, trk) in pending {
+                self.write_audio_pcm(&pcm, a_pts, trk)?;
+            }
+        }
+
         Ok(())
     }
 
     pub fn write_audio_pcm(&mut self, pcm_le: &[u8], pts_100ns: i64, track_num: u8) -> Result<()> {
-        if !self.header_written || pcm_le.is_empty() || !self.has_audio {
+        if pcm_le.is_empty() || !self.has_audio {
+            return Ok(());
+        }
+        if !self.header_written {
+            // Buffer early audio chunks until the first keyframe writes the MKV Tracks header
+            if self.pending_audio.len() < 64 {
+                self.pending_audio.push((pcm_le.to_vec(), pts_100ns, track_num));
+            }
             return Ok(());
         }
         let pts_ms = (pts_100ns / 10_000).max(0);

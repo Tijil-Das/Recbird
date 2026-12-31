@@ -84,13 +84,19 @@ pub fn is_process_loopback_supported() -> bool {
     true
 }
 
+#[derive(Clone)]
+pub struct AudioSegmentSink {
+    pub tx: Sender<AudioChunk>,
+    pub clock: Arc<Mutex<MonotonicClock>>,
+}
+
 pub struct AudioCaptureManager {
     stop_flag: Arc<AtomicBool>,
     paused_flag: Arc<AtomicBool>,
     meters: Arc<Mutex<AudioMeters>>,
     last_error: Arc<Mutex<Option<String>>>,
+    sink: Arc<Mutex<Option<AudioSegmentSink>>>,
     threads: Vec<JoinHandle<()>>,
-    pub chunk_rx: Receiver<AudioChunk>,
 }
 
 impl AudioCaptureManager {
@@ -98,12 +104,16 @@ impl AudioCaptureManager {
         cfg: &AudioConfig,
         target_pid: Option<u32>,
         clock: Arc<Mutex<MonotonicClock>>,
-    ) -> Self {
+    ) -> (Self, Receiver<AudioChunk>) {
         let stop_flag = Arc::new(AtomicBool::new(false));
         let paused_flag = Arc::new(AtomicBool::new(false));
         let meters = Arc::new(Mutex::new(AudioMeters::default()));
         let last_error = Arc::new(Mutex::new(None));
         let (chunk_tx, chunk_rx) = bounded::<AudioChunk>(128);
+        let sink = Arc::new(Mutex::new(Some(AudioSegmentSink {
+            tx: chunk_tx,
+            clock,
+        })));
         let mut threads = Vec::new();
 
         if cfg.app_loopback_enabled {
@@ -117,8 +127,7 @@ impl AudioCaptureManager {
                     Arc::clone(&paused_flag),
                     Arc::clone(&meters),
                     Arc::clone(&last_error),
-                    Arc::clone(&clock),
-                    chunk_tx.clone(),
+                    Arc::clone(&sink),
                 ));
             }
         }
@@ -133,8 +142,7 @@ impl AudioCaptureManager {
                 Arc::clone(&paused_flag),
                 Arc::clone(&meters),
                 Arc::clone(&last_error),
-                Arc::clone(&clock),
-                chunk_tx.clone(),
+                Arc::clone(&sink),
             ));
         }
 
@@ -148,19 +156,29 @@ impl AudioCaptureManager {
                 Arc::clone(&paused_flag),
                 Arc::clone(&meters),
                 Arc::clone(&last_error),
-                Arc::clone(&clock),
-                chunk_tx.clone(),
+                Arc::clone(&sink),
             ));
         }
 
-        Self {
+        let mgr = Self {
             stop_flag,
             paused_flag,
             meters,
             last_error,
+            sink,
             threads,
-            chunk_rx,
-        }
+        };
+        (mgr, chunk_rx)
+    }
+
+    /// Atomically swaps the active audio output channel and segment clock so the next
+    /// segment starts receiving audio anchored at the new clock's exact cut instant.
+    pub fn swap_sink(&self, new_clock: Arc<Mutex<MonotonicClock>>) -> Receiver<AudioChunk> {
+        swap_segment_sink(&self.sink, new_clock)
+    }
+
+    pub fn sink_handle(&self) -> Arc<Mutex<Option<AudioSegmentSink>>> {
+        Arc::clone(&self.sink)
     }
 
     pub fn last_error(&self) -> Option<String> {
@@ -177,6 +195,7 @@ impl AudioCaptureManager {
 
     pub fn stop(mut self) {
         self.stop_flag.store(true, Ordering::Relaxed);
+        *self.sink.lock() = None;
         for h in self.threads.drain(..) {
             let _ = h.join();
         }
@@ -193,8 +212,7 @@ fn spawn_capture_thread(
     paused_flag: Arc<AtomicBool>,
     meters: Arc<Mutex<AudioMeters>>,
     last_error: Arc<Mutex<Option<String>>>,
-    clock: Arc<Mutex<MonotonicClock>>,
-    tx: Sender<AudioChunk>,
+    sink: Arc<Mutex<Option<AudioSegmentSink>>>,
 ) -> JoinHandle<()> {
     thread::Builder::new()
         .name(format!("recbird-audio-{kind:?}"))
@@ -209,8 +227,7 @@ fn spawn_capture_thread(
                     &stop_flag,
                     &paused_flag,
                     &meters,
-                    &clock,
-                    &tx,
+                    &sink,
                 ) {
                     let msg = format!("Audio source ({kind:?}) error: {e:#}");
                     tracing::warn!("{msg}; retrying in 500ms");
@@ -222,6 +239,40 @@ fn spawn_capture_thread(
         .expect("spawn audio capture thread")
 }
 
+pub fn swap_segment_sink(
+    sink: &Mutex<Option<AudioSegmentSink>>,
+    new_clock: Arc<Mutex<MonotonicClock>>,
+) -> Receiver<AudioChunk> {
+    let (new_tx, new_rx) = bounded::<AudioChunk>(128);
+    let mut guard = sink.lock();
+    *guard = Some(AudioSegmentSink {
+        tx: new_tx,
+        clock: new_clock,
+    });
+    new_rx
+}
+
+fn send_audio_chunk(
+    sink: &Mutex<Option<AudioSegmentSink>>,
+    kind: AudioSourceKind,
+    qpc: i64,
+    samples: Vec<f32>,
+) {
+    let target = {
+        let guard = sink.lock();
+        guard
+            .as_ref()
+            .map(|s| (s.tx.clone(), s.clock.lock().active_ns_at(qpc) / 100))
+    };
+    if let Some((tx, pts_100ns)) = target {
+        let _ = tx.try_send(AudioChunk {
+            source: kind,
+            pts_100ns,
+            samples,
+        });
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 fn run_wasapi_loop(
     kind: AudioSourceKind,
@@ -231,8 +282,7 @@ fn run_wasapi_loop(
     stop_flag: &AtomicBool,
     paused_flag: &AtomicBool,
     meters: &Mutex<AudioMeters>,
-    clock: &Mutex<MonotonicClock>,
-    tx: &Sender<AudioChunk>,
+    sink: &Mutex<Option<AudioSegmentSink>>,
 ) -> Result<()> {
     let mut audio_client = match kind {
         AudioSourceKind::AppLoopback => {
@@ -322,12 +372,7 @@ fn run_wasapi_loop(
                 && last_packet_at.elapsed() >= Duration::from_millis(25)
             {
                 let qpc = query_qpc_counter();
-                let pts_100ns = clock.lock().active_ns_at(qpc) / 100;
-                let _ = tx.try_send(AudioChunk {
-                    source: kind,
-                    pts_100ns,
-                    samples: silence_20ms.clone(),
-                });
+                send_audio_chunk(sink, kind, qpc, silence_20ms.clone());
                 last_packet_at = std::time::Instant::now();
             }
             continue;
@@ -342,7 +387,6 @@ fn run_wasapi_loop(
         }
 
         let qpc = query_qpc_counter();
-        let pts_100ns = clock.lock().active_ns_at(qpc) / 100;
 
         let bytes = raw_buf.make_contiguous();
         let mut samples = Vec::with_capacity(bytes.len() / 4);
@@ -363,11 +407,7 @@ fn run_wasapi_loop(
             }
         }
 
-        let _ = tx.try_send(AudioChunk {
-            source: kind,
-            pts_100ns,
-            samples,
-        });
+        send_audio_chunk(sink, kind, qpc, samples);
     }
 
     let _ = audio_client.stop_stream();

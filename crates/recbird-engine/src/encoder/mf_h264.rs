@@ -30,6 +30,16 @@ const MF_MT_AVG_BITRATE_KEY: GUID = MF_MT_AVG_BITRATE;
 const MFT_OUTPUT_STREAM_PROVIDES_SAMPLES: u32 = 0x0000_0100;
 const MFT_OUTPUT_STREAM_CAN_PROVIDE_SAMPLES: u32 = 0x0000_0200;
 
+struct MfStartupGuard;
+
+impl Drop for MfStartupGuard {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = MFShutdown();
+        }
+    }
+}
+
 pub struct MfH264Encoder {
     transform: IMFTransform,
     event_gen: Option<IMFMediaEventGenerator>,
@@ -44,6 +54,8 @@ pub struct MfH264Encoder {
     provides_samples: bool,
     output_buf_size: u32,
     pending_need_input: u32,
+    // Must stay last so COM/MFT objects are released before MFShutdown().
+    _mf_guard: MfStartupGuard,
 }
 
 unsafe impl Send for MfH264Encoder {}
@@ -183,6 +195,7 @@ impl MfH264Encoder {
             provides_samples,
             output_buf_size: stream_info.cbSize.max(1024 * 1024),
             pending_need_input: 0,
+            _mf_guard: MfStartupGuard,
         })
     }
 
@@ -366,14 +379,6 @@ impl MfH264Encoder {
 
             sample.AddBuffer(&buf)?;
             Ok(sample)
-        }
-    }
-}
-
-impl Drop for MfH264Encoder {
-    fn drop(&mut self) {
-        unsafe {
-            let _ = MFShutdown();
         }
     }
 }

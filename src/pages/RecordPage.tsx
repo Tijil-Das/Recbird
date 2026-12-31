@@ -4,6 +4,8 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { FolderOpen, RefreshCw, Search } from "lucide-react";
 import type {
   AppConfig,
+  AutoStopStartConfig,
+  DurationUnit,
   EngineSnapshot,
   FollowMode,
   MonitorInfo,
@@ -117,7 +119,23 @@ export function RecordPage({
   if (config.audio.system_loopback_enabled) audioParts.push("System");
   if (config.audio.mic_enabled) audioParts.push("Mic");
   const audioSummary = audioParts.length > 0 ? audioParts.join(" + ") : "Muted";
-  const outputSummary = config.sequential_naming.enabled ? "Sequential" : config.output_dir.split(/[\\/]/).pop() || "Folder";
+  const autoStopStart: AutoStopStartConfig = config.auto_stop_start ?? {
+    enabled: false,
+    duration_value: 60,
+    duration_unit: "minutes",
+  };
+  const unitShort =
+    autoStopStart.duration_unit === "seconds"
+      ? "s"
+      : autoStopStart.duration_unit === "hours"
+      ? "h"
+      : "m";
+  const outputBase = config.sequential_naming.enabled
+    ? "Sequential"
+    : config.output_dir.split(/[\\/]/).pop() || "Folder";
+  const outputSummary = autoStopStart.enabled
+    ? `${outputBase} · Auto ${autoStopStart.duration_value}${unitShort}`
+    : outputBase;
 
   const pickOutputDir = async () => {
     const picked = await openDialog({ directory: true, defaultPath: config.output_dir });
@@ -558,7 +576,7 @@ export function RecordPage({
           )}
         </Section>
 
-        <Section title="Output" summary={outputSummary} defaultOpen={false}>
+        <Section title="Output" summary={outputSummary} defaultOpen={true}>
           <SettingRow
             label="Destination folder"
             help={config.output_dir}
@@ -661,6 +679,72 @@ export function RecordPage({
                   disabled={isActive}
                   onChange={(e) => onUpdateConfig({ filename_template: e.target.value })}
                 />
+              }
+            />
+          )}
+          <SettingRow
+            label="Auto stop and start"
+            help="Split into a new file at the exact same instant to free memory on long recordings"
+            control={
+              <Switch
+                checked={autoStopStart.enabled}
+                disabled={isActive}
+                onCheckedChange={(v) =>
+                  onUpdateConfig({
+                    auto_stop_start: { ...autoStopStart, enabled: v },
+                  })
+                }
+                aria-label="Auto stop and start"
+              />
+            }
+          />
+          {autoStopStart.enabled && (
+            <SettingRow
+              label="Segment duration"
+              help="Minimum 5 seconds per segment"
+              control={
+                <div className="flex items-center gap-2">
+                  <Input
+                    type="number"
+                    min={1}
+                    className="w-20 tabular-nums"
+                    value={autoStopStart.duration_value}
+                    disabled={isActive}
+                    aria-label="Segment duration value"
+                    onChange={(e) => {
+                      const raw = Math.max(1, Math.floor(Number(e.target.value) || 1));
+                      const clamped =
+                        autoStopStart.duration_unit === "seconds" ? Math.max(5, raw) : raw;
+                      onUpdateConfig({
+                        auto_stop_start: { ...autoStopStart, duration_value: clamped },
+                      });
+                    }}
+                  />
+                  <SegmentedControl
+                    aria-label="Segment duration unit"
+                    value={autoStopStart.duration_unit}
+                    disabled={isActive}
+                    onValueChange={(v) => {
+                      const nextUnit = v as DurationUnit;
+                      const nextVal =
+                        nextUnit === "seconds"
+                          ? Math.max(5, autoStopStart.duration_value)
+                          : Math.max(1, autoStopStart.duration_value);
+                      onUpdateConfig({
+                        auto_stop_start: {
+                          ...autoStopStart,
+                          duration_unit: nextUnit,
+                          duration_value: nextVal,
+                        },
+                      });
+                    }}
+                    options={[
+                      { value: "seconds", label: "Sec" },
+                      { value: "minutes", label: "Min" },
+                      { value: "hours", label: "Hr" },
+                    ]}
+                  />
+                </div>
               }
             />
           )}

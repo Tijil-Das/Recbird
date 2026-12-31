@@ -16,6 +16,7 @@ export type ContainerFormat = "mkv" | "mp4" | "webm";
 export type VideoCodec = "h264" | "hevc" | "av1";
 export type QualityPreset = "low" | "medium" | "best";
 export type TitleMatchMode = "exact" | "contains" | "regex";
+export type DurationUnit = "seconds" | "minutes" | "hours";
 
 export interface WindowRectInfo {
   left: number;
@@ -91,6 +92,7 @@ export interface EngineSnapshot {
   error_message: string | null;
   markers_count: number;
   part_number: number;
+  total_elapsed_ms: number;
 }
 
 export interface ShortcutConfig {
@@ -131,6 +133,12 @@ export interface SequentialNamingConfig {
   suffix: string;
 }
 
+export interface AutoStopStartConfig {
+  enabled: boolean;
+  duration_value: number;
+  duration_unit: DurationUnit;
+}
+
 export interface AppConfig {
   schema_version: number;
   follow_window: boolean;
@@ -145,6 +153,7 @@ export interface AppConfig {
   output_dir: string;
   filename_template: string;
   sequential_naming: SequentialNamingConfig;
+  auto_stop_start: AutoStopStartConfig;
   format: ContainerFormat;
   codec: VideoCodec;
   quality: QualityPreset;
