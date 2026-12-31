@@ -25,7 +25,7 @@ export function SourceCard({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`group flex w-full min-w-[200px] flex-col overflow-hidden rounded-[var(--radius-panel)] border text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-45 ${
+      className={`group flex w-full flex-col overflow-hidden rounded-[var(--radius-panel)] border text-left transition-colors duration-[var(--duration-fast)] ease-[var(--ease-standard)] disabled:pointer-events-none disabled:opacity-45 ${
         selected
           ? "border-[var(--accent)] bg-[var(--accent-subtle)] ring-1 ring-[var(--accent)]"
           : "border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:border-[var(--border-control)] hover:bg-[var(--bg-hover)]"
@@ -61,7 +61,11 @@ export function SourceCard({
   );
 
   if (tooltipText) {
-    return <Tooltip content={tooltipText}>{card}</Tooltip>;
+    return (
+      <Tooltip content={tooltipText} className="w-full">
+        {card}
+      </Tooltip>
+    );
   }
   return card;
 }

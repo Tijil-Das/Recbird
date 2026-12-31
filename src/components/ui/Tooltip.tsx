@@ -3,11 +3,12 @@ import type { ReactNode } from "react";
 interface TooltipProps {
   content: string;
   children: ReactNode;
+  className?: string;
 }
 
-export function Tooltip({ content, children }: TooltipProps) {
+export function Tooltip({ content, children, className = "" }: TooltipProps) {
   return (
-    <div className="group relative inline-flex">
+    <div className={`group relative inline-flex ${className}`}>
       {children}
       <div
         role="tooltip"

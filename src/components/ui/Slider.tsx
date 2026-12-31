@@ -19,6 +19,7 @@ export function Slider({
   "aria-label": ariaLabel,
   className = "",
 }: SliderProps) {
+  const widthClass = /\bw-/.test(className) ? "" : "w-28";
   return (
     <input
       type="range"
@@ -29,7 +30,7 @@ export function Slider({
       disabled={disabled}
       aria-label={ariaLabel}
       onChange={(e) => onValueChange(Number(e.target.value))}
-      className={`h-1.5 w-28 cursor-pointer appearance-none rounded-full bg-[var(--bg-raised)] accent-[var(--accent)] disabled:pointer-events-none disabled:opacity-45 ${className}`}
+      className={`h-1.5 ${widthClass} cursor-pointer appearance-none rounded-full bg-[var(--bg-raised)] accent-[var(--accent)] disabled:pointer-events-none disabled:opacity-45 ${className}`}
     />
   );
 }

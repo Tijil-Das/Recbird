@@ -463,10 +463,10 @@ export default function App() {
                   <span className="truncate text-[13px] text-[var(--text-secondary)]">
                     {sourceLabel}
                   </span>
-                  <span className="tabular-nums text-[13px] text-[var(--text-secondary)]">
+                  <span className="shrink-0 tabular-nums text-[13px] text-[var(--text-secondary)]">
                     {fmtSize(snapshot.file_size_bytes)}
                   </span>
-                  <span className="tabular-nums text-[13px] text-[var(--text-secondary)]">
+                  <span className="shrink-0 tabular-nums text-[13px] text-[var(--text-secondary)]">
                     {snapshot.dropped_frames} dropped
                   </span>
                 </div>

@@ -47,8 +47,9 @@ export function Select<T extends string = string>({
     };
   }, [open]);
 
+  const maxWidthClass = /\bmax-w-/.test(className) ? "" : "max-w-[220px]";
   return (
-    <div ref={rootRef} className={`relative inline-block min-w-[140px] ${className}`}>
+    <div ref={rootRef} className={`relative inline-block min-w-[140px] ${maxWidthClass} ${className}`}>
       <button
         type="button"
         disabled={disabled}
