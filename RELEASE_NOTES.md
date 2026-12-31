@@ -1,11 +1,12 @@
-# Recbird v1.1.0
+# Recbird v1.1.1
 
-## What's New
+## What's Fixed
 
-- **Auto Stop and Start (Zero-Gap Segment Rotation)**: Automatically stops the current recording file and starts the next one at the exact same instant to free/offload memory and encoder resources during multi-hour recordings.
-  - **Configurable Segment Duration**: Enable **Auto stop and start** under **Output** and set the interval in **Seconds**, **Minutes**, or **Hours** (minimum 5 seconds).
-  - **Seamless Handover**: Keeps capture and audio streams active across splits while asynchronously flushing, finalizing, and releasing the previous encoder and MKV file in the background—preserving video frames, audio from `0.000s`, and per-part `.markers.json` sidecars.
-  - **Live Part & Total Time Tracking**: Displays the active `Part` number and total session duration in the recording footer and floating bar.
+- **Crisp Multi-Size App & Installer Icons**: Rebuilt the Recbird icon from a supersampled high-resolution master with stepped-down PNGs (`16×16` through `512×512`) and a multi-size `icon.ico` (`16`, `24`, `32`, `48`, `64`, `128`, `256`), eliminating jagged edges in Windows Search, Explorer, Taskbar, and the NSIS installer/uninstaller.
+- **UI Spacing & Layout Fixes**:
+  - Fixed uneven grid gaps on Window/Screen source cards (`Tooltip` / `SourceCard` width alignment).
+  - Fixed `Input` and `Slider` custom widths being overridden by default `w-full` / `w-28` classes.
+  - Improved `SettingRow` wrapping, long path wrapping (`[overflow-wrap:anywhere]`), `Select` max-width truncation for long audio device names, and `Section` dropdown overflow so menus aren't clipped.
 
 ## Installation
 
